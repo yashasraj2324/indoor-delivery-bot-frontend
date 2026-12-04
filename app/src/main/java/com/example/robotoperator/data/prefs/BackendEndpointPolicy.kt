@@ -8,6 +8,8 @@ enum class BackendEnvironment(val label: String) {
     PRODUCTION("Production")
 }
 
+private val developmentCleartextHosts = setOf("localhost", "127.0.0.1", "10.0.2.2")
+
 /**
  * Normalizes a backend URL and permits cleartext only for development targets.
  */
@@ -26,8 +28,11 @@ internal fun validateBackendEndpoint(raw: String, environment: BackendEnvironmen
     }
 
     if (url.scheme == "http") {
-        require(environment == BackendEnvironment.DEVELOPMENT) {
-            "HTTP is allowed only for Development."
+        require(
+            environment == BackendEnvironment.DEVELOPMENT &&
+                url.host in developmentCleartextHosts
+        ) {
+            "HTTP is allowed only for Development loopback/emulator hosts."
         }
     } else {
         require(url.scheme == "https") { "Backend endpoints must use HTTPS." }

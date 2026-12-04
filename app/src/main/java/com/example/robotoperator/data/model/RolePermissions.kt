@@ -7,11 +7,13 @@ enum class DeliveryAction {
     CANCEL
 }
 
-fun isAdministratorRole(role: String?): Boolean = role.equals("ADMIN", ignoreCase = true)
+fun isAdministratorRole(role: String?): Boolean =
+    role.equals("ADMIN", ignoreCase = true) ||
+        role.equals("SUPER_ADMIN", ignoreCase = true)
 
 /** Main tabs backed by endpoints available to the current role. */
 fun visibleMainTabNames(role: String?): Set<String> = if (isAdministratorRole(role)) {
-    setOf("DASHBOARD", "MAPPING", "LIVE_CONSOLE", "DESTINATIONS", "DELIVERIES", "MORE")
+    setOf("DASHBOARD", "DESTINATIONS", "DELIVERIES", "MORE")
 } else {
     setOf("DELIVERIES", "MORE")
 }

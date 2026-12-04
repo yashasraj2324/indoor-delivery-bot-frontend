@@ -30,6 +30,9 @@ interface ApiService {
     @POST("admin/robots")
     suspend fun createRobot(@Body body: CreateRobotRequest): ProvisionedRobot
 
+    @POST("admin/robots/{robot_id}/sync-routes")
+    suspend fun syncRobotRoutes(@Path("robot_id") robotId: String): Response<Unit>
+
     @POST("auth/logout")
     suspend fun logout(): Response<Unit>
 
@@ -40,15 +43,12 @@ interface ApiService {
     @GET("robot/status")
     suspend fun getRobotStatus(): RobotStatus
 
-    // Local-development ROSBridge connection; ADMIN-only on the backend.
+    // Points the backend at the rover. The app never drives the ESP32 itself.
     @GET("admin/robot-connection")
     suspend fun getRobotConnection(): RobotConnectionResponse
 
     @POST("admin/robot-connection")
     suspend fun connectRobotBridge(@Body body: RobotConnectionRequest): RobotConnectionResponse
-
-    @POST("robot/mode")
-    suspend fun setRobotMode(@Body body: ModeRequest): ModeResponse
 
     @POST("robot/emergency-stop")
     suspend fun emergencyStop(@Body body: EmergencyStopRequest = EmergencyStopRequest()): SafetyStateResponse
@@ -59,33 +59,17 @@ interface ApiService {
     @GET("robot/safety-state")
     suspend fun getSafetyState(): SafetyStateResponse
 
-    // Mapping Sessions
-    @GET("mapping/sessions")
-    suspend fun getMappingSessions(
-        @Query("skip") skip: Int = 0,
-        @Query("limit") limit: Int = 100
-    ): List<MappingSession>
+    // Manual drive and motor speed. The backend forwards them to the rover,
+    // so every command stays in the audit trail.
+    @POST("robot/drive")
+    suspend fun driveRover(@Body body: DriveRequest): DriveResponse
 
-    @POST("mapping/sessions")
-    suspend fun createMappingSession(@Body body: CreateSessionRequest): MappingSession
+    @POST("robot/speed")
+    suspend fun setRoverSpeed(@Body body: SpeedRequest): DriveResponse
 
-    @GET("mapping/sessions/{id}")
-    suspend fun getMappingSession(@Path("id") id: String): MappingSession
-
-    @POST("mapping/sessions/{id}/start")
-    suspend fun startMappingSession(@Path("id") id: String): MappingSession
-
-    @POST("mapping/sessions/{id}/pause")
-    suspend fun pauseMappingSession(@Path("id") id: String): MappingSession
-
-    @POST("mapping/sessions/{id}/resume")
-    suspend fun resumeMappingSession(@Path("id") id: String): MappingSession
-
-    @POST("mapping/sessions/{id}/finish")
-    suspend fun finishMappingSession(
-        @Path("id") id: String,
-        @Body body: FinishSessionRequest = FinishSessionRequest()
-    ): MappingSession
+    // The addresses this backend can be reached on.
+    @GET("network")
+    suspend fun getNetworkInfo(): NetworkInfo
 
     // Destinations
     @GET("destinations")

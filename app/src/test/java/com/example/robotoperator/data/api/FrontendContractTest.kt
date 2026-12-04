@@ -123,7 +123,7 @@ class FrontendContractTest {
 
         assertEquals("DASHBOARD", initialMainTabName("ADMIN"))
         assertTrue("DASHBOARD" in visibleMainTabNames("ADMIN"))
-        assertTrue("MAPPING" in visibleMainTabNames("ADMIN"))
+        assertFalse("MAPPING" in visibleMainTabNames("ADMIN")) // removed
         assertTrue("DESTINATIONS" in visibleMainTabNames("ADMIN"))
         assertTrue(canAccessRobotDashboard("ADMIN"))
     }

@@ -16,27 +16,24 @@ import com.example.robotoperator.data.api.ApiErrorParser
 import com.example.robotoperator.data.api.DashboardWebSocketClient
 import com.example.robotoperator.data.model.EmergencyStopRequest
 import com.example.robotoperator.data.model.canAccessRobotDashboard
+import com.example.robotoperator.data.model.isAdministratorRole
 import com.example.robotoperator.data.model.initialMainTabName
 import com.example.robotoperator.data.model.primaryMainTabNames
-import com.example.robotoperator.data.model.ModeRequest
 import com.example.robotoperator.data.prefs.ServerSettingsStore
 import com.example.robotoperator.state.AuthManager
 import com.example.robotoperator.state.RobotStateHolder
 import com.example.robotoperator.ui.components.EStopBanner
-import com.example.robotoperator.ui.components.ModeSelectionDialog
 import com.example.robotoperator.ui.components.StatusStrip
 import com.example.robotoperator.ui.screens.dashboard.DashboardScreen
 import com.example.robotoperator.ui.screens.deliveries.DeliveriesScreen
 import com.example.robotoperator.ui.screens.deliveries.DeliveryDetailScreen
 import com.example.robotoperator.ui.screens.destinations.DestinationsScreen
-import com.example.robotoperator.ui.screens.mapping.MappingDetailScreen
-import com.example.robotoperator.ui.screens.mapping.LiveMappingConsoleScreen
-import com.example.robotoperator.ui.screens.mapping.MappingListScreen
 import com.example.robotoperator.ui.screens.more.EventsScreen
 import com.example.robotoperator.ui.screens.more.DemoScreen
 import com.example.robotoperator.ui.screens.more.MoreScreen
 import com.example.robotoperator.ui.screens.more.UsersScreen
 import com.example.robotoperator.ui.screens.server.ServerSettingsScreen
+import com.example.robotoperator.ui.screens.console.RoverConsoleScreen
 import com.example.ui.theme.ActionBlue
 import com.example.ui.theme.PureWhite
 import com.example.ui.theme.Slate600
@@ -45,8 +42,6 @@ import kotlinx.coroutines.launch
 
 enum class MainTab(val title: String, val icon: ImageVector, val tag: String) {
     DASHBOARD("Dashboard", Icons.Default.Dashboard, "tab_dashboard"),
-    MAPPING("Mapping", Icons.Default.Map, "tab_mapping"),
-    LIVE_CONSOLE("Console", Icons.Default.Videocam, "tab_live_console"),
     DESTINATIONS("Destinations", Icons.Default.Place, "tab_destinations"),
     DELIVERIES("Deliveries", Icons.Default.LocalShipping, "tab_deliveries"),
     MORE("More", Icons.Default.MoreHoriz, "tab_more")
@@ -54,12 +49,12 @@ enum class MainTab(val title: String, val icon: ImageVector, val tag: String) {
 
 sealed class SubScreen {
     object None : SubScreen()
-    data class MappingDetail(val sessionId: String) : SubScreen()
     data class DeliveryDetail(val deliveryId: String) : SubScreen()
     object Events : SubScreen()
     object Users : SubScreen()
     object ServerSettings : SubScreen()
     object Demo : SubScreen()
+    object RoverConsole : SubScreen()
 }
 
 @Composable
@@ -81,14 +76,9 @@ fun MainScaffold(
     val robotStatus by stateHolder.robotStatus.collectAsState()
     val isLiveConnected by stateHolder.isLiveConnected.collectAsState()
     val emergencyStopError by stateHolder.emergencyStopError.collectAsState()
-    val needsModeReselection by stateHolder.needsModeReselection.collectAsState()
 
-    var showModeDialog by remember { mutableStateOf(false) }
-    var isSwitchingMode by remember { mutableStateOf(false) }
-    var modeErrorMessage by remember { mutableStateOf<String?>(null) }
     var isResettingEStop by remember { mutableStateOf(false) }
     var dashboardAuthorizationDenied by remember { mutableStateOf(false) }
-    var openRobotConnectionOnConsole by remember { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
 
@@ -135,12 +125,6 @@ fun MainScaffold(
         }
     }
 
-    LaunchedEffect(needsModeReselection, isAdmin) {
-        if (needsModeReselection && isAdmin) {
-            showModeDialog = true
-        }
-    }
-
     LaunchedEffect(currentUser?.role) {
         dashboardAuthorizationDenied = false
     }
@@ -176,14 +160,9 @@ fun MainScaffold(
                             }
                         }
                     },
-                    onModeClick = {
-                        modeErrorMessage = null
-                        showModeDialog = true
-                    },
-                    onOpenWifiClick = if (currentSubScreen is SubScreen.None) {
+                    onOpenConsoleClick = if (currentSubScreen is SubScreen.None) {
                         {
-                            currentTab = MainTab.LIVE_CONSOLE
-                            openRobotConnectionOnConsole = true
+                            currentSubScreen = SubScreen.RoverConsole
                         }
                     } else null
                 )
@@ -203,9 +182,6 @@ fun MainScaffold(
                                     stateHolder.updateSafetyState(resp.safety_state, physicalExecutionConfirmed = resp.physical_execution_confirmed)
                                     stateHolder.setNeedsModeReselection(resp.needs_mode_reselection)
                                     stateHolder.setEmergencyStopError(null)
-                                    if (resp.needs_mode_reselection) {
-                                        showModeDialog = true
-                                    }
                                 } catch (e: Exception) {
                                     stateHolder.setEmergencyStopError(ApiErrorParser.parseErrorMessage(e))
                                 } finally {
@@ -266,14 +242,6 @@ fun MainScaffold(
                     color = StatusRed
                 )
             } else when (val sub = currentSubScreen) {
-                is SubScreen.MappingDetail -> {
-                    MappingDetailScreen(
-                        sessionId = sub.sessionId,
-                        apiClient = apiClient,
-                        stateHolder = stateHolder,
-                        onNavigateBack = { currentSubScreen = SubScreen.None }
-                    )
-                }
                 is SubScreen.DeliveryDetail -> {
                     DeliveryDetailScreen(
                         deliveryId = sub.deliveryId,
@@ -305,6 +273,14 @@ fun MainScaffold(
                     )
                 }
                 is SubScreen.Demo -> DemoScreen(apiClient = apiClient, onNavigateBack = { currentSubScreen = SubScreen.None })
+                is SubScreen.RoverConsole -> {
+                    RoverConsoleScreen(
+                        apiClient = apiClient,
+                        settingsStore = settingsStore,
+                        stateHolder = stateHolder,
+                        onNavigateBack = { currentSubScreen = SubScreen.None }
+                    )
+                }
                 is SubScreen.None -> {
                     when (currentTab) {
                         MainTab.DASHBOARD -> {
@@ -313,31 +289,9 @@ fun MainScaffold(
                                 apiClient = apiClient,
                                 settingsStore = settingsStore,
                                 canAdministerRobot = isAdmin,
-                                onOpenModeDialog = {
-                                    modeErrorMessage = null
-                                    if (isAdmin) showModeDialog = true
-                                },
-                                onNavigateToConsole = { currentTab = MainTab.LIVE_CONSOLE },
-                                onNavigateToMapping = { currentTab = MainTab.MAPPING },
+                                onNavigateToConsole = { currentSubScreen = SubScreen.RoverConsole },
                                 onNavigateToDestinations = { currentTab = MainTab.DESTINATIONS },
                                 onNavigateToDeliveries = { currentTab = MainTab.DELIVERIES }
-                            )
-                        }
-                        MainTab.MAPPING -> {
-                            MappingListScreen(
-                                apiClient = apiClient,
-                                settingsStore = settingsStore,
-                                onSelectSession = { sessionId ->
-                                    currentSubScreen = SubScreen.MappingDetail(sessionId)
-                                }
-                            )
-                        }
-                        MainTab.LIVE_CONSOLE -> {
-                            LiveMappingConsoleScreen(
-                                apiClient = apiClient,
-                                settingsStore = settingsStore,
-                                openConnectionDialogRequest = openRobotConnectionOnConsole,
-                                onConnectionDialogRequestConsumed = { openRobotConnectionOnConsole = false }
                             )
                         }
                         MainTab.DESTINATIONS -> {
@@ -362,12 +316,12 @@ fun MainScaffold(
                                 authManager = authManager,
                                 settingsStore = settingsStore,
                                 onNavigateToEvents = {
-                                    if (authManager.currentUser.value?.role == "ADMIN") {
+                                    if (isAdministratorRole(authManager.currentUser.value?.role)) {
                                         currentSubScreen = SubScreen.Events
                                     }
                                 },
                                 onNavigateToUsers = {
-                                    if (authManager.currentUser.value?.role == "ADMIN") {
+                                    if (isAdministratorRole(authManager.currentUser.value?.role)) {
                                         currentSubScreen = SubScreen.Users
                                     }
                                 },
@@ -375,8 +329,9 @@ fun MainScaffold(
                                     currentSubScreen = SubScreen.ServerSettings
                                 },
                                 onLoggedOut = onLoggedOut,
-                                onNavigateToMapping = { if (isAdmin) currentTab = MainTab.MAPPING },
-                                onNavigateToConsole = { if (isAdmin) currentTab = MainTab.LIVE_CONSOLE },
+                                onNavigateToRoverConsole = {
+                                    if (isAdmin) currentSubScreen = SubScreen.RoverConsole
+                                },
                                 onNavigateToDestinations = { if (isAdmin) currentTab = MainTab.DESTINATIONS },
                                 onNavigateToDemo = { if (isAdmin) currentSubScreen = SubScreen.Demo }
                             )
@@ -385,38 +340,5 @@ fun MainScaffold(
                 }
             }
         }
-    }
-
-    if (showModeDialog && isAdmin) {
-        ModeSelectionDialog(
-            currentMode = robotStatus.control_mode,
-            errorMessage = modeErrorMessage,
-            isSwitching = isSwitchingMode,
-            onDismiss = {
-                if (!isSwitchingMode) {
-                    showModeDialog = false
-                    stateHolder.setNeedsModeReselection(false)
-                }
-            },
-            onConfirmMode = { targetMode ->
-                scope.launch {
-                    isSwitchingMode = true
-                    modeErrorMessage = null
-                    try {
-                        val updated = apiClient.getService().setRobotMode(
-                            ModeRequest(mode = targetMode, acknowledgment = true)
-                        )
-                        stateHolder.updateControlMode(updated.mode)
-                        stateHolder.updateSafetyState(updated.safety_state)
-                        stateHolder.setNeedsModeReselection(false)
-                        showModeDialog = false
-                    } catch (e: Exception) {
-                        modeErrorMessage = ApiErrorParser.parseErrorMessage(e)
-                    } finally {
-                        isSwitchingMode = false
-                    }
-                }
-            }
-        )
     }
 }

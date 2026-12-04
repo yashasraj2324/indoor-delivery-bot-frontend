@@ -33,6 +33,7 @@ import com.example.robotoperator.data.api.ApiClient
 import com.example.robotoperator.data.api.ApiErrorParser
 import com.example.robotoperator.data.model.CreateRobotRequest
 import com.example.robotoperator.data.model.CreateUserRequest
+import com.example.robotoperator.data.model.isAdministratorRole
 import com.example.robotoperator.data.model.ProvisionedRobot
 import com.example.robotoperator.data.model.RobotAccessGrant
 import com.example.robotoperator.data.model.RobotStatus
@@ -290,13 +291,13 @@ fun UsersScreen(
                                     modifier = Modifier
                                         .size(40.dp)
                                         .clip(CircleShape)
-                                        .background(if (user.role == "ADMIN") ActionBlueSubtle else Slate100),
+                                        .background(if (isAdministratorRole(user.role)) ActionBlueSubtle else Slate100),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
-                                        imageVector = if (user.role == "ADMIN") Icons.Default.AdminPanelSettings else Icons.Default.Person,
+                                        imageVector = if (isAdministratorRole(user.role)) Icons.Default.AdminPanelSettings else Icons.Default.Person,
                                         contentDescription = null,
-                                        tint = if (user.role == "ADMIN") ActionBlue else Slate600
+                                        tint = if (isAdministratorRole(user.role)) ActionBlue else Slate600
                                     )
                                 }
 
@@ -441,7 +442,7 @@ fun UsersScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text("Role:", fontSize = 13.sp)
-                            listOf("USER", "ADMIN").forEach { r ->
+                            listOf("USER", "ADMIN", "SUPER_ADMIN").forEach { r ->
                                 FilterChip(
                                     selected = newRole == r,
                                     enabled = !isCreatingUser,
@@ -645,7 +646,7 @@ fun UserDetailDialog(
                     Text("Role: ${user.role}", fontSize = 13.sp, fontWeight = FontWeight.Medium)
                     Button(
                         onClick = {
-                            val newRole = if (user.role == "ADMIN") "USER" else "ADMIN"
+                            val newRole = if (isAdministratorRole(user.role)) "USER" else "ADMIN"
                             coroutineScope.launch {
                                 isOperating = true
                                 detailError = null
@@ -669,7 +670,7 @@ fun UserDetailDialog(
                         colors = ButtonDefaults.buttonColors(containerColor = Slate100, contentColor = Slate900),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                     ) {
-                        Text(if (user.role == "ADMIN") "Demote to USER" else "Promote to ADMIN", fontSize = 12.sp)
+                        Text(if (isAdministratorRole(user.role)) "Demote to USER" else "Promote to ADMIN", fontSize = 12.sp)
                     }
                 }
 

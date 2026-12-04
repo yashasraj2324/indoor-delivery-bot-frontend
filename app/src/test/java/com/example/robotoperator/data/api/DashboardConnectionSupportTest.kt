@@ -8,6 +8,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -68,7 +69,10 @@ class DashboardConnectionSupportTest {
         assertEquals("http://localhost:8000", validateBackendEndpoint("http://localhost:8000", BackendEnvironment.DEVELOPMENT))
         assertEquals("http://127.0.0.1:8000", validateBackendEndpoint("http://127.0.0.1:8000", BackendEnvironment.DEVELOPMENT))
         assertEquals("http://10.0.2.2:8000", validateBackendEndpoint("http://10.0.2.2:8000", BackendEnvironment.DEVELOPMENT))
-        assertEquals("http://192.168.1.12:8000", validateBackendEndpoint("http://192.168.1.12:8000", BackendEnvironment.DEVELOPMENT))
+        assertEquals("https://192.168.4.2:8021", validateBackendEndpoint("https://192.168.4.2:8021", BackendEnvironment.DEVELOPMENT))
+        assertThrows(IllegalArgumentException::class.java) {
+            validateBackendEndpoint("http://192.168.4.2:8021", BackendEnvironment.DEVELOPMENT)
+        }
         try {
             validateBackendEndpoint("http://localhost:8000", BackendEnvironment.PRODUCTION)
             throw AssertionError("Production must reject HTTP, including loopback")
@@ -84,8 +88,8 @@ class DashboardConnectionSupportTest {
             dashboardWebSocketUrl("http://10.0.2.2:8000", "dev-ticket", BackendEnvironment.DEVELOPMENT)
         )
         assertEquals(
-            "ws://192.168.1.12:8000/ws/dashboard?ticket=dev-ticket",
-            dashboardWebSocketUrl("http://192.168.1.12:8000", "dev-ticket", BackendEnvironment.DEVELOPMENT)
+            "wss://192.168.4.2:8021/ws/dashboard?ticket=dev-ticket",
+            dashboardWebSocketUrl("https://192.168.4.2:8021", "dev-ticket", BackendEnvironment.DEVELOPMENT)
         )
     }
 

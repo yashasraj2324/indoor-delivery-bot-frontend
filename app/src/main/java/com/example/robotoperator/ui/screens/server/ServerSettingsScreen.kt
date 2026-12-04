@@ -147,7 +147,7 @@ fun ServerSettingsScreen(
                     selectedEnvironment?.let { environment ->
                         Text(
                             text = when (environment) {
-                                BackendEnvironment.DEVELOPMENT -> "HTTPS is preferred. HTTP is allowed for Development."
+                                BackendEnvironment.DEVELOPMENT -> "Use HTTP only for loopback/emulator hosts. Other Development hosts must use HTTPS."
                                 BackendEnvironment.STAGING -> "Staging endpoints must use HTTPS."
                                 BackendEnvironment.PRODUCTION -> "Production endpoints must use HTTPS. Saving this selection enables production access."
                             },
@@ -168,7 +168,7 @@ fun ServerSettingsScreen(
                         placeholder = {
                             Text(
                                 if (selectedEnvironment == BackendEnvironment.DEVELOPMENT)
-                                    "https://dev.example or http://192.168.1.100:8000"
+                                    "http://127.0.0.1:8021 or https://192.168.4.2:8021"
                                 else "https://backend.example"
                             )
                         },
@@ -181,6 +181,37 @@ fun ServerSettingsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("server_url_input")
+                    )
+
+                    // Quick picks for the two demo paths.
+                    Text(
+                        text = "QUICK PICKS",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace,
+                        color = Slate500
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            "USB cable" to "http://127.0.0.1:8021",
+                            "Laptop on Wi-Fi" to "https://192.168.4.2:8021"
+                        ).forEach { (label, url) ->
+                            AssistChip(
+                                onClick = {
+                                    urlInput = url
+                                    testResult = null
+                                    selectedEnvironment = BackendEnvironment.DEVELOPMENT
+                                },
+                                enabled = allowEndpointChanges,
+                                label = { Text(label, fontSize = 11.sp) }
+                            )
+                        }
+                    }
+                    Text(
+                        text = "USB: run `adb reverse tcp:8021 tcp:8021`. SMART-MATE Wi-Fi: use HTTPS and a laptop certificate trusted by this phone; reserve 192.168.4.2 for the laptop or enter its actual address and matching certificate.",
+                        fontSize = 11.sp,
+                        color = Slate500,
+                        lineHeight = 15.sp
                     )
 
                     if (endpointError != null) {

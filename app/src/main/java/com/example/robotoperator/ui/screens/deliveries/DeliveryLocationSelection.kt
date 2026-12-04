@@ -21,10 +21,21 @@ internal fun DeliveryLocationSelection(
     modifier: Modifier = Modifier
 ) {
     val source = locations.firstOrNull { it.id == sourceId }
+    // A rover route destination carries its own pickup and drop-off timing, so
+    // no separate source is required. Map-backed destinations still need one.
+    val hasRouteDestination = locations.any { it.route_slot != null }
+    val destinationCandidates = locations.filter { candidate ->
+        when {
+            candidate.id == source?.id -> false
+            source == null -> candidate.route_slot != null
+            else -> candidate.robot_id == source.robot_id &&
+                (candidate.route_slot != null || candidate.map_id == source.map_id)
+        }
+    }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Pickup / Source")
+        Text(if (hasRouteDestination) "Pickup / Source (optional for rover routes)" else "Pickup / Source")
         LazyColumn(Modifier.heightIn(max = 140.dp).testTag("source_locations")) {
-            items(locations, key = { it.id }) { location ->
+            items(locations.filter { it.route_slot == null }, key = { it.id }) { location ->
                 TextButton(
                     enabled = enabled,
                     onClick = { onSourceSelected(location.id) },
@@ -33,9 +44,8 @@ internal fun DeliveryLocationSelection(
             }
         }
         Text("Destination")
-        if (source == null) Text("Choose a pickup location first.")
         LazyColumn(Modifier.heightIn(max = 140.dp).testTag("destination_locations")) {
-            items(locations.filter { source != null && it.id != source.id && it.map_id == source.map_id }, key = { it.id }) { location ->
+            items(destinationCandidates, key = { it.id }) { location ->
                 TextButton(
                     enabled = enabled,
                     onClick = { onDestinationSelected(location.id) },

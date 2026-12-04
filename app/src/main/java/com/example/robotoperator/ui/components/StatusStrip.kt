@@ -29,8 +29,7 @@ fun StatusStrip(
     isLiveConnected: Boolean,
     canAdministerRobot: Boolean,
     onEStopClick: () -> Unit,
-    onModeClick: () -> Unit,
-    onOpenWifiClick: (() -> Unit)? = null,
+    onOpenConsoleClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val connectionState = normalizedConnectionState(robotStatus.connection_state)
@@ -89,15 +88,15 @@ fun StatusStrip(
                     )
                 }
 
-                // Control Mode (clickable to open switch sheet)
+                // Control Mode, reported by the rover. The rover owns its own
+                // modes, so this is a read out and not a switch.
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .background(Slate800, RoundedCornerShape(4.dp))
                         .clip(RoundedCornerShape(4.dp))
-                        .clickable(enabled = canAdministerRobot, role = androidx.compose.ui.semantics.Role.Button, onClick = onModeClick)
                         .padding(horizontal = 6.dp, vertical = 4.dp)
-                        .testTag("mode_selector_button")
+                        .testTag("mode_readout")
                 ) {
                     Text(
                         text = "MODE:",
@@ -119,19 +118,19 @@ fun StatusStrip(
                     )
                 }
 
-                // Wi-Fi Quick Access Pill
-                if (canAdministerRobot && onOpenWifiClick != null) {
+                // 3D console quick access
+                if (canAdministerRobot && onOpenConsoleClick != null) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .background(Slate800, RoundedCornerShape(4.dp))
                             .clip(RoundedCornerShape(4.dp))
-                            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onOpenWifiClick)
+                            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onOpenConsoleClick)
                             .padding(horizontal = 6.dp, vertical = 4.dp)
-                            .testTag("open_robot_wifi_settings")
+                            .testTag("open_rover_console")
                     ) {
                         Text(
-                            text = "WI-FI",
+                            text = "3D",
                             color = Slate300,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,

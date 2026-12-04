@@ -81,6 +81,8 @@ class ApiClient(private val settingsStore: ServerSettingsStore) {
             .build()
     }
 
+    // The generated adapters (@JsonClass) skip unknown names, so the backend
+    // may add fields to a response without breaking the app.
     private val moshi: Moshi = Moshi.Builder()
         .add(KotlinJsonAdapterFactory())
         .build()

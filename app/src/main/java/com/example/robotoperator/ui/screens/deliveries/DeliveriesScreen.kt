@@ -19,6 +19,10 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import com.example.robotoperator.data.model.isDeliveryLifecycleComplete
+import com.example.robotoperator.data.model.DeliveryAction
+import com.example.robotoperator.data.model.deliveryActionLabel
+import com.example.robotoperator.data.model.nextDeliveryAction
+import com.example.robotoperator.data.model.nextStepHint
 import kotlinx.coroutines.CancellationException
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,6 +67,9 @@ fun DeliveriesScreen(
     var search by rememberSaveable { mutableStateOf("") }
     var destinationSearch by rememberSaveable { mutableStateOf("") }
     var createError by remember { mutableStateOf<String?>(null) }
+    var pendingAction by remember { mutableStateOf<Pair<DeliveryAction, String>?>(null) }
+    var isExecutingAction by remember { mutableStateOf(false) }
+    var actionError by remember { mutableStateOf<String?>(null) }
     val filteredDeliveries = deliveries.filter { search.isBlank() ||
         it.id.contains(search, true) || it.destination_name.orEmpty().contains(search, true) || it.source_name.orEmpty().contains(search, true) ||
         (if (isDeliveryLifecycleComplete(it)) "Completed" else it.status).contains(search, true) }
@@ -215,6 +222,7 @@ fun DeliveriesScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         items(filteredDeliveries, key = { it.id }) { delivery ->
+                            val nextAction = nextDeliveryAction(delivery)
                             Card(
                                 shape = RoundedCornerShape(6.dp),
                                 colors = CardDefaults.cardColors(containerColor = PureWhite),
@@ -227,31 +235,98 @@ fun DeliveriesScreen(
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(14.dp)
+                                        .padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
+                                    // Status, destination and id on one line.
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
+                                        StatusBadge(
+                                            status = if (isDeliveryLifecycleComplete(delivery)) "COMPLETED" else delivery.status
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
                                         Text(
-                                            text = listOfNotNull(delivery.source_name, delivery.destination_name).joinToString(" → ").ifBlank { "Delivery ${delivery.id.take(8)}" },
+                                            text = delivery.destination_name
+                                                ?: delivery.source_name
+                                                ?: "Delivery ${delivery.id.take(8)}",
                                             modifier = Modifier.weight(1f),
                                             fontSize = 15.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = Slate900
+                                            color = Slate900,
+                                            maxLines = 1
                                         )
-                                        StatusBadge(status = if (isDeliveryLifecycleComplete(delivery)) "COMPLETED" else delivery.status)
+                                        Text(
+                                            text = "#${delivery.id.take(8)}",
+                                            fontSize = 11.sp,
+                                            fontFamily = FontFamily.Monospace,
+                                            color = Slate500
+                                        )
                                     }
 
-                                    Spacer(modifier = Modifier.height(6.dp))
+                                    // Pickup and rover in monospace.
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                                    ) {
+                                        delivery.source_name?.let { source ->
+                                            Text(
+                                                text = "PICKUP  $source",
+                                                fontSize = 11.sp,
+                                                fontFamily = FontFamily.Monospace,
+                                                color = Slate500,
+                                                maxLines = 1
+                                            )
+                                        }
+                                        Text(
+                                            text = "ROVER  ${robotStatus.name.ifBlank { delivery.robot_id.orEmpty() }}",
+                                            fontSize = 11.sp,
+                                            fontFamily = FontFamily.Monospace,
+                                            color = Slate500,
+                                            maxLines = 1
+                                        )
+                                    }
 
-                                    Text(
-                                        text = "ID: ${delivery.id.take(8)} • ${delivery.history.size} history steps",
-                                        fontSize = 12.sp,
-                                        fontFamily = FontFamily.Monospace,
-                                        color = Slate500
-                                    )
+                                    DeliveryProgressRail(delivery)
+
+                                    nextStepHint(delivery)?.let { hint ->
+                                        Text(
+                                            text = hint,
+                                            fontSize = 11.sp,
+                                            fontFamily = FontFamily.Monospace,
+                                            color = Slate500
+                                        )
+                                    }
+
+                                    // Exactly one action per card, and only
+                                    // when the delivery is waiting for it.
+                                    if (nextAction != null && isAdmin) {
+                                        Button(
+                                            onClick = { pendingAction = nextAction to delivery.id },
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = 48.dp)
+                                                .testTag("delivery_action_${delivery.id}"),
+                                            shape = RoundedCornerShape(6.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = ActionBlue)
+                                        ) {
+                                            Text(
+                                                deliveryActionLabel(nextAction),
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        }
+                                    } else if (nextAction == null && !isDeliveryLifecycleComplete(delivery)) {
+                                        Text(
+                                            text = "Waiting for the rover - no action needed",
+                                            fontSize = 11.sp,
+                                            color = Slate500,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .testTag("delivery_waiting_${delivery.id}")
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -266,7 +341,7 @@ fun DeliveriesScreen(
                 title = { Text("Create delivery") },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Choose pickup and destination on the same mapped floor. This creates a request; dispatch is a separate action.", style = MaterialTheme.typography.bodyMedium)
+                        Text("Choose a destination. A saved rover route already includes its pickup and drop-off timing; a map destination needs a matching pickup location on the same floor. This creates a request; dispatch is a separate action.", style = MaterialTheme.typography.bodyMedium)
                         createError?.let { Text(it, color = StatusRed, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
                         if (destinations.isEmpty()) {
                             Text(errorMessage ?: "No destinations found. Create one in More > Destinations first.", fontSize = 12.sp, color = StatusRed)
@@ -290,10 +365,10 @@ fun DeliveriesScreen(
                             val source = destinations.firstOrNull { it.id == selectedSourceId }
                             val destination = destinations.firstOrNull { it.id == destId }
                             if (!isValidDeliveryRoute(source, destination)) {
-                                createError = "Choose distinct pickup and destination locations on the same robot map."
+                                createError = "Choose a destination on the selected robot. Map destinations need a matching pickup location."
                                 return@Button
                             }
-                            val robotId = source!!.robot_id!!
+                            val robotId = destination!!.robot_id!!
 
                             if (isCreating) return@Button
                             isCreating = true
@@ -303,7 +378,7 @@ fun DeliveriesScreen(
                                     val newDel = apiClient.getService().createDelivery(
                                         CreateDeliveryRequest(
                                             destination_id = destId,
-                                            source_id = source.id,
+                                            source_id = source?.id,
                                             robot_id = robotId
                                         )
                                     )
@@ -332,6 +407,77 @@ fun DeliveriesScreen(
                 },
                 dismissButton = {
                     TextButton(enabled = !isCreating, onClick = { showCreateDialog = false }) {
+                        Text("Cancel")
+                    }
+                }
+            )
+        }
+
+        // The card action is confirmed before it is sent, so a tap never
+        // drives the rover by accident.
+        pendingAction?.let { (action, deliveryId) ->
+            AlertDialog(
+                onDismissRequest = { if (!isExecutingAction) pendingAction = null },
+                title = {
+                    Text(
+                        when (action) {
+                            DeliveryAction.DISPATCH -> "Send rover to pickup?"
+                            DeliveryAction.CONFIRM_LOADING -> "Confirm package loaded?"
+                            DeliveryAction.CONFIRM_PICKUP -> "Confirm package received?"
+                            DeliveryAction.CANCEL -> "Request cancellation?"
+                        }
+                    )
+                },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            when (action) {
+                                DeliveryAction.DISPATCH -> "The rover drives to the pickup point and waits. Load the package there, then confirm it."
+                                DeliveryAction.CONFIRM_LOADING -> "The rover starts the saved route to the destination. The recipient verifies the parcel with the code on the rover."
+                                DeliveryAction.CONFIRM_PICKUP -> "Record the hand-over. The recipient normally verifies the parcel with the code shown on the rover."
+                                DeliveryAction.CANCEL -> "This requests cancellation. It does not confirm the rover has physically stopped."
+                            },
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        actionError?.let {
+                            Text(
+                                it,
+                                color = StatusRed,
+                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                            )
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = !isExecutingAction,
+                        onClick = {
+                            isExecutingAction = true
+                            actionError = null
+                            scope.launch {
+                                try {
+                                    val service = apiClient.getService()
+                                    when (action) {
+                                        DeliveryAction.DISPATCH -> service.dispatchDelivery(deliveryId)
+                                        DeliveryAction.CONFIRM_LOADING -> service.confirmLoadingDelivery(deliveryId)
+                                        DeliveryAction.CONFIRM_PICKUP -> service.confirmPickupDelivery(deliveryId)
+                                        DeliveryAction.CANCEL -> service.cancelDelivery(deliveryId)
+                                    }
+                                    pendingAction = null
+                                    loadData()
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (t: Exception) {
+                                    actionError = ApiErrorParser.parse(t).message
+                                } finally {
+                                    isExecutingAction = false
+                                }
+                            }
+                        }
+                    ) { Text(if (isExecutingAction) "Sending…" else "Confirm") }
+                },
+                dismissButton = {
+                    TextButton(enabled = !isExecutingAction, onClick = { pendingAction = null }) {
                         Text("Cancel")
                     }
                 }

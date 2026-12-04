@@ -2,6 +2,7 @@ package com.example.robotoperator.state
 
 import com.example.robotoperator.data.model.Pose
 import com.example.robotoperator.data.model.RobotStatus
+import com.example.robotoperator.data.model.RoverTelemetry
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,6 +32,13 @@ class RobotStateHolder {
 
     private val _needsModeReselection = MutableStateFlow(false)
     val needsModeReselection: StateFlow<Boolean> = _needsModeReselection.asStateFlow()
+
+    private val _roverTelemetry = MutableStateFlow(RoverTelemetry())
+    val roverTelemetry: StateFlow<RoverTelemetry> = _roverTelemetry.asStateFlow()
+
+    fun updateRoverTelemetry(telemetry: RoverTelemetry) {
+        _roverTelemetry.value = telemetry
+    }
 
     fun updateRobotStatus(status: RobotStatus) {
         val current = _robotStatus.value

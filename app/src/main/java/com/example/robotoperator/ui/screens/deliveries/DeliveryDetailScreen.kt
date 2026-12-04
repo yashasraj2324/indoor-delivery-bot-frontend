@@ -88,16 +88,16 @@ fun DeliveryDetailScreen(
         AlertDialog(
             onDismissRequest = { if (!isExecutingAction) pendingAction = null },
             title = { Text(when(action) {
-                DeliveryAction.DISPATCH -> "Request dispatch?"
+                DeliveryAction.DISPATCH -> "Send rover to pickup?"
                 DeliveryAction.CONFIRM_PICKUP -> "Confirm package received?"
                 DeliveryAction.CONFIRM_LOADING -> "Confirm package loaded?"
                 DeliveryAction.CANCEL -> "Request cancellation?"
             }) },
             text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(when(action) {
-                    DeliveryAction.DISPATCH -> "Check pickup and destination before requesting travel to the pickup location. Confirm loading when the robot arrives there."
-                    DeliveryAction.CONFIRM_LOADING -> "Confirm only after loading the package at the selected pickup location. This requests travel to the destination."
-                    DeliveryAction.CONFIRM_PICKUP -> "Confirm only after the package has been collected. The backend will record pickup; an operator handles any physical repositioning."
+                    DeliveryAction.DISPATCH -> "Step 1: the rover drives to the pickup point and waits. Load the package there, then confirm loading."
+                    DeliveryAction.CONFIRM_LOADING -> "Step 2: the rover starts the saved route to the destination. The recipient verifies the parcel with the code on the rover."
+                    DeliveryAction.CONFIRM_PICKUP -> "Step 3: record the hand-over. The recipient normally verifies the parcel with the code shown on the rover; this only records what the operator saw."
                     DeliveryAction.CANCEL -> "This requests cancellation. It does not confirm the robot has physically stopped."
                 })
                 if (!stillAvailable) Text("The delivery state has changed. Close this dialog to review it.")
@@ -378,22 +378,66 @@ fun DeliveryDetailScreen(
                             if (isDeliveryLifecycleComplete(d)) "This delivery is complete." else "No action is available at this stage. Progress updates automatically.",
                             style = MaterialTheme.typography.bodyMedium, color = Slate600
                         )
+
+                        // One primary action per step. Everything else stays
+                        // secondary so the operator cannot act on a step that
+                        // is not due yet.
+                        val primaryAction = when {
+                            availableActions.contains(DeliveryAction.DISPATCH) -> DeliveryAction.DISPATCH
+                            availableActions.contains(DeliveryAction.CONFIRM_LOADING) -> DeliveryAction.CONFIRM_LOADING
+                            availableActions.contains(DeliveryAction.CONFIRM_PICKUP) -> DeliveryAction.CONFIRM_PICKUP
+                            else -> null
+                        }
+
                         availableActions.forEach { action ->
-                            OutlinedButton(
-                                onClick = { pendingAction = action },
-                                enabled = !isExecutingAction && fetchError == null,
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(when(action) {
-                                    DeliveryAction.DISPATCH -> "dispatch_delivery_button"
-                                    DeliveryAction.CONFIRM_PICKUP -> "confirm_pickup_button"
-                                    DeliveryAction.CONFIRM_LOADING -> "confirm_loading_button"
-                                    DeliveryAction.CANCEL -> "cancel_delivery_button"
-                                })
-                            ) { Text(when(action) {
-                                DeliveryAction.DISPATCH -> "Request dispatch"
+                            val isPrimary = action == primaryAction
+                            val label = when (action) {
+                                DeliveryAction.DISPATCH -> "Send rover to pickup"
                                 DeliveryAction.CONFIRM_PICKUP -> "Confirm package received"
                                 DeliveryAction.CONFIRM_LOADING -> "Confirm package loaded"
                                 DeliveryAction.CANCEL -> "Request cancellation"
-                            }) }
+                            }
+                            val hint = when (action) {
+                                DeliveryAction.DISPATCH -> "Step 1 - the rover drives to the pickup point."
+                                DeliveryAction.CONFIRM_LOADING -> "Step 2 - the rover starts the saved route."
+                                DeliveryAction.CONFIRM_PICKUP -> "Step 3 - the recipient already verified the code on the rover."
+                                DeliveryAction.CANCEL -> "Stops the mission. It does not confirm the rover stopped."
+                            }
+                            if (isPrimary) {
+                                Button(
+                                    onClick = { pendingAction = action },
+                                    enabled = !isExecutingAction && fetchError == null,
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(
+                                        when (action) {
+                                            DeliveryAction.DISPATCH -> "dispatch_delivery_button"
+                                            DeliveryAction.CONFIRM_PICKUP -> "confirm_pickup_button"
+                                            DeliveryAction.CONFIRM_LOADING -> "confirm_loading_button"
+                                            DeliveryAction.CANCEL -> "cancel_delivery_button"
+                                        }
+                                    ),
+                                    shape = RoundedCornerShape(6.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = ActionBlue)
+                                ) {
+                                    Column(modifier = Modifier.padding(vertical = 2.dp)) {
+                                        Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(hint, fontSize = 11.sp, color = Slate600)
+                                    }
+                                }
+                            } else {
+                                OutlinedButton(
+                                    onClick = { pendingAction = action },
+                                    enabled = !isExecutingAction && fetchError == null,
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(
+                                        when (action) {
+                                            DeliveryAction.DISPATCH -> "dispatch_delivery_button"
+                                            DeliveryAction.CONFIRM_PICKUP -> "confirm_pickup_button"
+                                            DeliveryAction.CONFIRM_LOADING -> "confirm_loading_button"
+                                            DeliveryAction.CANCEL -> "cancel_delivery_button"
+                                        }
+                                    ),
+                                    shape = RoundedCornerShape(6.dp)
+                                ) { Text(label, fontSize = 13.sp) }
+                            }
                         }
                         if (isExecutingAction) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                         fetchError?.let { Text("Updates unavailable: $it. Retrying automatically.", color = StatusRed, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
@@ -436,6 +480,17 @@ fun DeliveryDetailScreen(
                         }
                         if (!d.destination_id.isNullOrBlank()) {
                             KeyValRow(label = "Destination", value = d.destination_name ?: d.destination_id)
+                        }
+                        KeyValRow(
+                            label = "Verification",
+                            value = when (d.verification_method) {
+                                "rover_otp" -> "Recipient code verified on the rover"
+                                "app_confirmation" -> "Confirmed in this app by an operator"
+                                else -> "Not verified yet"
+                            }
+                        )
+                        if (!d.delivered_at.isNullOrBlank()) {
+                            KeyValRow(label = "Delivered At", value = d.delivered_at, isMonospace = true)
                         }
                         if (!d.created_at.isNullOrBlank()) {
                             KeyValRow(label = "Created At", value = d.created_at, isMonospace = true)

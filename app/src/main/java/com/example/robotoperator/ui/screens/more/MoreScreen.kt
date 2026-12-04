@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.ListAlt
 import androidx.compose.material.icons.filled.PlayCircleOutline
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.ViewInAr
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -28,6 +29,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import com.example.robotoperator.data.model.isAdministratorRole
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.robotoperator.data.prefs.ServerSettingsStore
@@ -44,8 +46,7 @@ fun MoreScreen(
     onNavigateToUsers: () -> Unit,
     onNavigateToServerSettings: () -> Unit,
     onLoggedOut: () -> Unit,
-    onNavigateToMapping: () -> Unit,
-    onNavigateToConsole: () -> Unit,
+    onNavigateToRoverConsole: () -> Unit,
     onNavigateToDestinations: () -> Unit,
     onNavigateToDemo: () -> Unit
 ) {
@@ -69,7 +70,7 @@ fun MoreScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        val isAdmin = currentUser?.role == "ADMIN"
+        val isAdmin = isAdministratorRole(currentUser?.role)
         val grantedRobots by authManager.grantedRobots.collectAsState()
 
         // Operator Profile Card
@@ -191,9 +192,14 @@ fun MoreScreen(
                 if (isAdmin) {
                     MoreMenuItem(Icons.Default.PlayCircleOutline, "Viva demo", "Live backend data and test checklist", "menu_demo", onNavigateToDemo)
                     HorizontalDivider(color = BorderHairline)
-                    MoreMenuItem(Icons.Default.Map, "Mapping", "Create and inspect mapping sessions", "menu_mapping", onNavigateToMapping)
-                    MoreMenuItem(Icons.Default.Videocam, "Robot console", "Reported poses and robot connection settings", "menu_console", onNavigateToConsole)
-                    MoreMenuItem(Icons.Default.Place, "Destinations", "Manage map-linked delivery locations", "menu_destinations", onNavigateToDestinations)
+                    MoreMenuItem(
+                        icon = Icons.Default.ViewInAr,
+                        title = "Rover 3D console",
+                        subtitle = "Live 3D rover twin, manual drive and E-stop",
+                        tag = "menu_rover_console",
+                        onClick = onNavigateToRoverConsole
+                    )
+                    MoreMenuItem(Icons.Default.Place, "Destinations", "Manage the rover's saved routes", "menu_destinations", onNavigateToDestinations)
                     HorizontalDivider(color = BorderHairline)
                     MoreMenuItem(
                         icon = Icons.Default.ListAlt,

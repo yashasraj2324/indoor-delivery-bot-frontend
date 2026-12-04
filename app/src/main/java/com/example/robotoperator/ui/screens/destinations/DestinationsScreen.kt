@@ -22,8 +22,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import com.example.robotoperator.data.model.MappingSession
-import com.example.robotoperator.data.model.finiteCoordinate
 import kotlinx.coroutines.CancellationException
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,37 +53,25 @@ fun DestinationsScreen(
 
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
     var addName by rememberSaveable { mutableStateOf("") }
-    var addMapId by rememberSaveable { mutableStateOf("") }
-    var addX by rememberSaveable { mutableStateOf("") }
-    var addY by rememberSaveable { mutableStateOf("") }
-    var addTheta by rememberSaveable { mutableStateOf("0.0") }
     var addIsHome by rememberSaveable { mutableStateOf(false) }
 
-    var maps by remember { mutableStateOf<List<MappingSession>>(emptyList()) }
-    var mapsLoading by remember { mutableStateOf(false) }
-    var mapError by remember { mutableStateOf<String?>(null) }
     var formError by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<Destination?>(null) }
     var deleting by remember { mutableStateOf(false) }
     var deleteError by remember { mutableStateOf<String?>(null) }
+
+    // The physical rover drives saved timed routes, not map coordinates.
+    var roverRobotId by remember { mutableStateOf<String?>(null) }
+    var roverName by remember { mutableStateOf("Rover") }
+    var addRouteSlot by rememberSaveable { mutableStateOf("0") }
+    var syncingRoutes by remember { mutableStateOf(false) }
+    var syncMessage by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
-    fun loadMaps() {
-        scope.launch {
-            mapsLoading = true
-            mapError = null
-            try {
-                maps = apiClient.getService().getMappingSessions().filter { it.status == "FINISHED" }
-            } catch (e: CancellationException) { throw e
-            } catch (e: Exception) { mapError = ApiErrorParser.parse(e).message
-            } finally { mapsLoading = false }
-        }
-    }
-    LaunchedEffect(showAddDialog) { if (showAddDialog) loadMaps() }
-    val validCoordinates = finiteCoordinate(addX) != null && finiteCoordinate(addY) != null && finiteCoordinate(addTheta) != null
+    val selectedRouteSlot = addRouteSlot.toIntOrNull()
     val validForm = addName.trim().isNotEmpty() && addName.trim().length <= 100 &&
-        maps.any { it.id == addMapId } && validCoordinates && !mapsLoading && mapError == null
+        roverRobotId != null && selectedRouteSlot != null && selectedRouteSlot in 0..4
 
     fun loadDestinations() {
         scope.launch {
@@ -104,6 +90,16 @@ fun DestinationsScreen(
 
     LaunchedEffect(Unit) {
         loadDestinations()
+        try {
+            val robots = apiClient.getService().getMyRobots()
+            val preferred = robots.firstOrNull()
+            roverRobotId = preferred?.id
+            roverName = preferred?.name ?: "Rover"
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Destinations still work on the map-based path without a rover.
+        }
     }
 
     val filteredDestinations = remember(destinations, showOnlyHome) {
@@ -115,11 +111,7 @@ fun DestinationsScreen(
             FloatingActionButton(
                 onClick = {
                     addName = ""
-                    addMapId = ""
                     formError = null
-                    addX = ""
-                    addY = ""
-                    addTheta = "0.0"
                     addIsHome = false
                     showAddDialog = true
                 },
@@ -165,6 +157,33 @@ fun DestinationsScreen(
                 )
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (roverRobotId != null) {
+                        TextButton(
+                            enabled = !syncingRoutes,
+                            onClick = {
+                                val robotId = roverRobotId ?: return@TextButton
+                                syncingRoutes = true
+                                syncMessage = null
+                                scope.launch {
+                                    try {
+                                        val response = apiClient.getService().syncRobotRoutes(robotId)
+                                        if (!response.isSuccessful) throw retrofit2.HttpException(response)
+                                        syncMessage = "Routes synced"
+                                        loadDestinations()
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (e: Exception) {
+                                        syncMessage = ApiErrorParser.parse(e).message
+                                    } finally {
+                                        syncingRoutes = false
+                                    }
+                                }
+                            }
+                        ) {
+                            Text(if (syncingRoutes) "Syncing…" else "Sync routes", fontSize = 12.sp)
+                        }
+                        Spacer(modifier = Modifier.width(4.dp))
+                    }
                     FilterChip(
                         selected = showOnlyHome,
                         onClick = { showOnlyHome = !showOnlyHome },
@@ -203,6 +222,15 @@ fun DestinationsScreen(
                         fontFamily = FontFamily.Monospace
                     )
                 }
+            }
+
+            syncMessage?.let { message ->
+                Text(
+                    text = message,
+                    color = if (message == "Routes synced") StatusGreen else StatusRed,
+                    fontSize = 12.sp,
+                    fontFamily = FontFamily.Monospace
+                )
             }
 
             when {
@@ -253,9 +281,29 @@ fun DestinationsScreen(
                                 ) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
+                                        // Slot badge: the rover route is
+                                        // identified by the slot number.
+                                        dest.route_slot?.let { slot ->
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(36.dp)
+                                                    .clip(RoundedCornerShape(6.dp))
+                                                    .background(SurfaceCanvas)
+                                                    .border(1.dp, BorderHairline, RoundedCornerShape(6.dp))
+                                                    .testTag("destination_slot_$slot"),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = slot.toString(),
+                                                    fontSize = 13.sp,
+                                                    fontFamily = FontFamily.Monospace,
+                                                    color = Slate800
+                                                )
+                                            }
+                                        }
                                         Column(modifier = Modifier.weight(1f)) {
                                             Row(verticalAlignment = Alignment.CenterVertically) {
                                                 Text(
@@ -270,7 +318,18 @@ fun DestinationsScreen(
                                                 }
                                             }
                                             Text(
-                                                text = "Map: ${dest.map_id ?: "default"}",
+                                                text = if (dest.route_slot != null) {
+                                                    buildString {
+                                                        append("${dest.route_steps ?: 0} STEPS")
+                                                        val checkpoints = dest.route_checkpoints ?: 0
+                                                        if (checkpoints > 0) {
+                                                            append(" - $checkpoints CHECKPOINTS")
+                                                        }
+                                                        dest.route_room?.let { append(" - ROOM $it") }
+                                                    }
+                                                } else {
+                                                    "Map: ${dest.map_id ?: "default"}"
+                                                },
                                                 fontSize = 12.sp,
                                                 color = Slate500,
                                                 fontFamily = FontFamily.Monospace
@@ -294,33 +353,37 @@ fun DestinationsScreen(
                                         }
                                     }
 
-                                    Spacer(modifier = Modifier.height(8.dp))
+                                    // Coordinates only mean something for a
+                                    // map waypoint. A rover route is a slot.
+                                    if (dest.route_slot == null) {
+                                        Spacer(modifier = Modifier.height(8.dp))
 
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .background(SurfaceCanvas, RoundedCornerShape(4.dp))
-                                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Text(
-                                            text = "x: ${"%.2f".format(dest.x)}m",
-                                            fontSize = 12.sp,
-                                            fontFamily = FontFamily.Monospace,
-                                            color = Slate700
-                                        )
-                                        Text(
-                                            text = "y: ${"%.2f".format(dest.y)}m",
-                                            fontSize = 12.sp,
-                                            fontFamily = FontFamily.Monospace,
-                                            color = Slate700
-                                        )
-                                        Text(
-                                            text = "θ: ${"%.2f".format(dest.theta)}rad",
-                                            fontSize = 12.sp,
-                                            fontFamily = FontFamily.Monospace,
-                                            color = Slate700
-                                        )
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .background(SurfaceCanvas, RoundedCornerShape(4.dp))
+                                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Text(
+                                                text = "x: ${"%.2f".format(dest.x)}m",
+                                                fontSize = 12.sp,
+                                                fontFamily = FontFamily.Monospace,
+                                                color = Slate700
+                                            )
+                                            Text(
+                                                text = "y: ${"%.2f".format(dest.y)}m",
+                                                fontSize = 12.sp,
+                                                fontFamily = FontFamily.Monospace,
+                                                color = Slate700
+                                            )
+                                            Text(
+                                                text = "θ: ${"%.2f".format(dest.theta)}rad",
+                                                fontSize = 12.sp,
+                                                fontFamily = FontFamily.Monospace,
+                                                color = Slate700
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -361,7 +424,7 @@ fun DestinationsScreen(
                 title = { Text("New Destination") },
                 text = {
                     Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Choose a finished map and enter its coordinates. Positions are in metres; heading is in radians.", style = MaterialTheme.typography.bodyMedium)
+                        Text("Pick the route slot the rover already has saved. The app sends only the slot number; the rover replays its own timed route.", style = MaterialTheme.typography.bodyMedium)
                         formError?.let { Text(it, color = StatusRed, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
                         OutlinedTextField(
                             value = addName,
@@ -374,59 +437,27 @@ fun DestinationsScreen(
                             shape = RoundedCornerShape(6.dp),
                             modifier = Modifier.fillMaxWidth()
                         )
-                        Text("Finished map", style = MaterialTheme.typography.titleSmall)
-                        if (mapsLoading) Text("Loading maps…")
-                        mapError?.let { Text(it, color = StatusRed); TextButton(onClick = { loadMaps() }) { Text("Retry loading maps") } }
-                        if (!mapsLoading && mapError == null && maps.isEmpty()) Text("No finished maps. Finish a mapping session in More → Mapping before creating a destination.")
-                        Column {
-                            maps.forEach { map ->
-                                Row(Modifier.fillMaxWidth().selectable(selected = addMapId == map.id, enabled = !saving, role = Role.RadioButton, onClick = { addMapId = map.id }).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    RadioButton(selected = addMapId == map.id, onClick = null)
-                                    Column(Modifier.weight(1f).padding(start = 8.dp)) {
-                                        Text("Map ${map.id.take(8)}")
-                                        Text(map.finished_at ?: "Finished session", style = MaterialTheme.typography.bodySmall)
-                                    }
+                        Text("Robot: $roverName", style = MaterialTheme.typography.bodySmall)
+                        Text("Route slot", style = MaterialTheme.typography.titleSmall)
+                        if (roverRobotId == null) {
+                            Text("No rover is registered. Sync the routes once the rover is online.", color = StatusRed, fontSize = 12.sp)
+                        } else {
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                (0..4).forEach { slot ->
+                                    FilterChip(
+                                        selected = addRouteSlot == slot.toString(),
+                                        enabled = !saving,
+                                        onClick = { addRouteSlot = slot.toString() },
+                                        label = { Text("Slot $slot", fontSize = 12.sp) },
+                                        shape = RoundedCornerShape(4.dp)
+                                    )
                                 }
                             }
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
-                                value = addX,
-                                onValueChange = { addX = it },
-                                label = { Text("X (m)") },
-                                enabled = !saving,
-                                isError = addX.isNotBlank() && finiteCoordinate(addX) == null,
-                                supportingText = { Text("Required finite number") },
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                shape = RoundedCornerShape(6.dp),
-                                modifier = Modifier.weight(1f)
-                            )
-                            OutlinedTextField(
-                                value = addY,
-                                onValueChange = { addY = it },
-                                label = { Text("Y (m)") },
-                                enabled = !saving,
-                                isError = addY.isNotBlank() && finiteCoordinate(addY) == null,
-                                supportingText = { Text("Required finite number") },
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                shape = RoundedCornerShape(6.dp),
-                                modifier = Modifier.weight(1f)
+                            Text(
+                                "The rover replays the timed route saved in this slot. The app sends only the slot number.",
+                                style = MaterialTheme.typography.bodySmall
                             )
                         }
-                        OutlinedTextField(
-                            value = addTheta,
-                            onValueChange = { addTheta = it },
-                            label = { Text("Heading (radians)") },
-                            enabled = !saving,
-                            isError = finiteCoordinate(addTheta) == null,
-                            supportingText = { Text("0 points along the map’s positive X axis") },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            shape = RoundedCornerShape(6.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        )
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
@@ -448,10 +479,6 @@ fun DestinationsScreen(
                     Button(
                         onClick = {
                             if (!validForm || saving) return@Button
-                            val x = finiteCoordinate(addX) ?: return@Button
-                            val y = finiteCoordinate(addY) ?: return@Button
-                            val theta = finiteCoordinate(addTheta) ?: return@Button
-                            val mapId = addMapId
                             val name = addName.trim()
                             saving = true
                             formError = null
@@ -461,10 +488,8 @@ fun DestinationsScreen(
                                     apiClient.getService().createDestination(
                                         CreateDestinationRequest(
                                             name = name,
-                                            map_id = mapId,
-                                            x = x,
-                                            y = y,
-                                            theta = theta,
+                                            robot_id = roverRobotId,
+                                            route_slot = selectedRouteSlot,
                                             is_home = addIsHome
                                         )
                                     )

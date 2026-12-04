@@ -87,9 +87,13 @@ data class RobotStatus(
     val physical_execution_confirmed: Boolean? = null,
     val connection_state: String = "UNKNOWN", // ONLINE | STALE | OFFLINE | UNKNOWN
     val slam_state: String = "IDLE", // "TRACKING" | "LOST" | "RELOCATING" | "IDLE"
-    val battery_level: Float? = null,
+    val battery_level: Float? = null, // Null when the rover has no battery sensor.
     val last_seen: String? = null,
-    val firmware_version: String? = null
+    val firmware_version: String? = null,
+    val platform: String? = null, // "ESP32" | "ROS"
+    val pose_x: Double? = null,
+    val pose_y: Double? = null,
+    val pose_theta: Double? = null
 )
 
 @JsonClass(generateAdapter = true)
@@ -114,16 +118,60 @@ data class Pose(
     val timestamp: String? = null
 )
 
+/**
+ * The part of the rover's own report the backend relays live.
+ *
+ * The ESP32 has no push channel: the backend polls it and forwards what it
+ * reports. These numbers are observations of the rover, not verified
+ * physical measurements.
+ */
 @JsonClass(generateAdapter = true)
-data class ModeRequest(
-    val mode: String, // "MANUAL" | "AUTONOMOUS"
-    val acknowledgment: Boolean = true
+data class RoverTelemetry(
+    val rover_state: String = "",
+    val rover_mode: String = "",
+    val front_distance_cm: Float? = null,
+    val obstacle_threshold_cm: Float? = null,
+    val route_count: Int = 0,
+    val wifi_clients: Int? = null,
+    val uptime_s: Long? = null,
+    val selected_route: Int? = null
 )
 
 @JsonClass(generateAdapter = true)
 data class ModeResponse(
     val mode: String,
     val safety_state: String
+)
+
+/** Manual drive, forwarded by the backend to the rover. */
+@JsonClass(generateAdapter = true)
+data class DriveRequest(
+    val direction: String // F forward, B backward, L left, R right, S stop
+)
+
+@JsonClass(generateAdapter = true)
+data class SpeedRequest(
+    val value: Int // 100 - 255
+)
+
+@JsonClass(generateAdapter = true)
+data class DriveResponse(
+    val ok: Boolean = false,
+    val direction: String? = null,
+    val result: Map<String, Any?>? = null
+)
+
+/**
+ * The addresses the backend can be reached on.
+ *
+ * The operator picks the right one after switching networks, so the app never
+ * asks anybody to type an address blind.
+ */
+@JsonClass(generateAdapter = true)
+data class NetworkInfo(
+    val urls: List<String> = emptyList(),
+    val console: String? = null,
+    val rover_hint: String? = null
 )
 
 @JsonClass(generateAdapter = true)
@@ -139,33 +187,6 @@ data class SafetyStateResponse(
     val physical_execution_confirmed: Boolean? = null
 )
 
-// Mapping Sessions
-@JsonClass(generateAdapter = true)
-data class MappingSession(
-    val id: String,
-    val robot_id: String,
-    val status: String = "IDLE", // "IDLE" | "MAPPING" | "PAUSED" | "FINISHED"
-    val elapsed_ms: Long = 0L,
-    val pose_update_count: Int = 0,
-    val last_pose_json: Pose? = null,
-    val slam_status: String? = null, // "TRACKING" | "LOST" | "RELOCATING" | null
-    val map_data_ref: String? = null,
-    val started_at: String? = null,
-    val paused_at: String? = null,
-    val finished_at: String? = null,
-    val created_at: String? = null
-)
-
-@JsonClass(generateAdapter = true)
-data class CreateSessionRequest(
-    val robot_id: String
-)
-
-@JsonClass(generateAdapter = true)
-data class FinishSessionRequest(
-    val map_data_ref: String? = null
-)
-
 // Destinations
 @JsonClass(generateAdapter = true)
 data class Destination(
@@ -176,6 +197,10 @@ data class Destination(
     val theta: Double = 0.0,
     val map_id: String? = null,
     val robot_id: String? = null,
+    val route_slot: Int? = null,
+    val route_steps: Int? = null,
+    val route_checkpoints: Int? = null,
+    val route_room: Int? = null,
     val is_home: Boolean = false,
     val created_at: String? = null,
     val updated_at: String? = null
@@ -184,9 +209,11 @@ data class Destination(
 @JsonClass(generateAdapter = true)
 data class CreateDestinationRequest(
     val name: String,
-    val map_id: String,
-    val x: Double,
-    val y: Double,
+    val map_id: String? = null,
+    val robot_id: String? = null,
+    val route_slot: Int? = null,
+    val x: Double = 0.0,
+    val y: Double = 0.0,
     val theta: Double = 0.0,
     val is_home: Boolean = false
 )
@@ -220,7 +247,7 @@ data class DeliveryHistoryItem(
 @JsonClass(generateAdapter = true)
 data class Delivery(
     val id: String,
-    val status: String = "IDLE", // IDLE | GO_TO_DESTINATION | ARRIVED | EMERGENCY_STOP; unknown backend states remain visible
+    val status: String = "IDLE", // IDLE | GO_TO_SOURCE | AT_SOURCE | GO_TO_DESTINATION | ARRIVED | DELIVERED | RETURN_HOME | HOME | CANCELLED | EMERGENCY_STOP
     val history: List<DeliveryHistoryItem> = emptyList(),
     val robot_id: String? = null,
     val source_id: String? = null,
@@ -230,16 +257,21 @@ data class Delivery(
     val created_at: String? = null,
     val started_at: String? = null,
     val completed_at: String? = null,
+    val delivered_at: String? = null,
+    val loading_confirmed_at: String? = null,
     val priority: String? = null,
     val physical_execution_confirmed: Boolean? = null,
-    val cancellation_requested: Boolean? = null
+    val cancellation_requested: Boolean? = null,
+    // "rover_otp" = the recipient verified on the rover, "app_confirmation" =
+    // an operator confirmed the hand-over in this app.
+    val verification_method: String? = null
 )
 
 @JsonClass(generateAdapter = true)
 data class CreateDeliveryRequest(
     val destination_id: String,
     val robot_id: String,
-    val source_id: String
+    val source_id: String? = null
 )
 
 // Events (Audit log)

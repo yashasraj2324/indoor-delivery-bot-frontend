@@ -17,8 +17,8 @@ Internal operations mobile application for the Autonomous Indoor Delivery Robot 
    - Fresh installs have no selected backend and make no network requests until an operator selects and saves an environment endpoint.
    - Development, Staging, and Production are selected explicitly in Server Settings. Production is never selected automatically.
    - Optional non-secret endpoint suggestions can be supplied with Gradle properties or environment variables named `DEVELOPMENT_BACKEND_URL`, `STAGING_BACKEND_URL`, and `PRODUCTION_BACKEND_URL`. All default to empty. A supplied suggestion does not select that environment.
-   - Staging and Production require HTTPS. Development permits HTTP for development hosts and IP addresses (e.g. `localhost`, `10.0.2.2`, LAN IP addresses such as `192.168.x.x`).
-   - Dashboard URLs derive `wss://` from HTTPS and `ws://` from HTTP in Development.
+   - Staging and Production require HTTPS. Development permits cleartext HTTP only for `localhost`, `127.0.0.1`, and emulator host `10.0.2.2`. Other hosts, including the laptop on `SMART-MATE`, require HTTPS.
+   - For USB testing, run `adb reverse tcp:8021 tcp:8021` and use `http://127.0.0.1:8021`. The Wi-Fi demo uses HTTPS to the laptop and requires installing its local development CA on the phone; the debug build trusts user-installed CAs. Dashboard URLs derive `wss://` from HTTPS and `ws://` only for approved Development loopback endpoints.
    - "Test connection" verifies `GET /health` (`{"status":"ok"}`). Changing the endpoint while authenticated is disabled; sign out first so session credentials cannot be sent to a different backend.
 
 2. **Authentication**:
@@ -26,7 +26,7 @@ Internal operations mobile application for the Autonomous Indoor Delivery Robot 
    - JWT access tokens stored securely in memory with automated HTTP-only cookie refresh interception on 401.
 
 3. **Backend and navigation scope**:
-   - The current backend has no configured navigation transport. Dispatch, pickup/return, and cancellation requests return NAVIGATION_UNAVAILABLE until a transport is integrated. Delivery records and reported lifecycle states do not prove physical robot motion or a motor stop.
+   - The backend can dispatch this SMART-MATE rover through saved route slots. Nav2 navigation is not included in this phone flow. Delivery records and reported lifecycle states do not prove physical robot motion or a motor stop.
    - This mobile app does not provide evidence that hardware telemetry, localization, mapping, or physical safety has been validated. Treat dashboard values as reported telemetry and observe their freshness/connection labels.
 
 ## Reproducible Build and Tests
@@ -68,16 +68,17 @@ This command has not been verified on JDK 21. Screenshot tests are not included 
 
 ## UI completion checks (16 October 2026)
 
-Admin primary navigation is Dashboard, Deliveries, and More. Mapping, Robot
-console, and Destinations are available in More; Android Back returns from
-these tools to More. Standard users retain Deliveries and More.
+Admin primary navigation is Dashboard, Deliveries, and More. Destinations and
+the Rover Console are available in More; Android Back returns from these tools
+to More. Standard users retain Deliveries and More. Nav2 SLAM screens and mode
+switching were removed from the operator app; the viva demo checklist remains.
 
-Destination creation requires an explicitly selected finished map and finite
-coordinates. Failed saves retain the dialog and inputs; deletion requires
-confirmation. Delivery creation requires deliberate destination selection and
-creates a record separately from dispatch. Action confirmation follows the
-reported lifecycle and retains backend errors. The backend remains authoritative
-for authorization, map validity, and robot readiness.
+Destinations reference the rover's saved route slots (0-4), not map coordinates.
+Routes can be synced from the rover. Delivery creation is separate from dispatch;
+ESP32 dispatch selects the saved slot and starts the firmware's delivery action.
+The rover retains local OTP/QR verification and automatic return. The app shows
+a native Compose 3D twin; it reads firmware status and route-map endpoints, but
+movement commands remain backend-mediated and audited.
 
 Nonsecret login inputs and form drafts use saved state across recreation;
 passwords are not saved. Status labels wrap with larger text and controls expose

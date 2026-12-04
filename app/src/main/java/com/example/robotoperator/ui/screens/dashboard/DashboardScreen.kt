@@ -31,10 +31,13 @@ import com.example.robotoperator.data.model.normalizedConnectionState
 import com.example.robotoperator.data.model.safetyTelemetryContext
 import com.example.robotoperator.data.model.safetyTelemetryLabel
 import com.example.robotoperator.data.prefs.ServerSettingsStore
+import com.example.robotoperator.data.robot.RoverLinkState
+import com.example.robotoperator.data.robot.RoverScene
+import com.example.robotoperator.data.robot.RoverTwinController
 import com.example.robotoperator.state.RobotStateHolder
 import com.example.robotoperator.state.DashboardConnectionState
 import com.example.robotoperator.ui.components.KeyValRow
-import com.example.robotoperator.ui.components.PosePlotCanvas
+import com.example.robotoperator.ui.components.RoverTwin
 import com.example.robotoperator.ui.components.StatusBadge
 import com.example.ui.theme.*
 import kotlinx.coroutines.CancellationException
@@ -46,15 +49,13 @@ fun DashboardScreen(
     apiClient: ApiClient,
     settingsStore: ServerSettingsStore,
     canAdministerRobot: Boolean,
-    onOpenModeDialog: () -> Unit,
     onNavigateToConsole: (() -> Unit)? = null,
-    onNavigateToMapping: (() -> Unit)? = null,
     onNavigateToDestinations: (() -> Unit)? = null,
     onNavigateToDeliveries: (() -> Unit)? = null
 ) {
     val robotStatus by stateHolder.robotStatus.collectAsState()
+    val roverTelemetry by stateHolder.roverTelemetry.collectAsState()
     val currentPose by stateHolder.currentPose.collectAsState()
-    val poseTrail by stateHolder.poseTrail.collectAsState()
     val isLiveConnected by stateHolder.isLiveConnected.collectAsState()
     val dashboardConnectionState by stateHolder.dashboardConnectionState.collectAsState()
 
@@ -62,6 +63,16 @@ fun DashboardScreen(
     var restError by remember { mutableStateOf<String?>(null) }
     var noRobotRegistered by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+
+    // The 3D twin reads the rover's own report; the backend's relayed
+    // telemetry is the fallback when the rover is out of reach.
+    val twinController = remember(settingsStore) { RoverTwinController(settingsStore, scope) }
+    val twinState by twinController.state.collectAsState()
+    LaunchedEffect(Unit) { twinController.start() }
+    DisposableEffect(Unit) { onDispose { twinController.stop() } }
+    LaunchedEffect(robotStatus, roverTelemetry, currentPose) {
+        twinController.updateRelay(RoverScene.fromRelay(roverTelemetry, currentPose, robotStatus))
+    }
 
     fun refreshStatus() {
         if (isRefreshing) return
@@ -184,76 +195,104 @@ fun DashboardScreen(
             }
         }
 
-        PosePlotCanvas(
-            currentPose = currentPose,
-            poseTrail = poseTrail,
-            modifier = Modifier.fillMaxWidth()
+        // Telemetry tiles: the operator reads the machine state here.
+        Text(
+            text = "TELEMETRY",
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = FontFamily.Monospace,
+            color = Slate500
         )
 
-        if (canAdministerRobot) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = "OPERATIONS SHORTCUTS",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace,
-                    color = Slate500
+        val front = roverTelemetry.front_distance_cm
+        val threshold = roverTelemetry.obstacle_threshold_cm
+        val frontIsClose = front != null && threshold != null && threshold > 0f && front < threshold
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TelemetryTile(
+                    label = "STATE",
+                    value = roverTelemetry.rover_state.ifBlank { robotStatus.status },
+                    modifier = Modifier.weight(1f)
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    onNavigateToConsole?.let {
-                        QuickActionCard(
-                            title = "Console & Camera",
-                            subtitle = "Live video & teleop",
-                            icon = Icons.Default.Videocam,
-                            iconTint = ActionBlue,
-                            onClick = it,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    onNavigateToMapping?.let {
-                        QuickActionCard(
-                            title = "SLAM Mapping",
-                            subtitle = "Create & track maps",
-                            icon = Icons.Default.Map,
-                            iconTint = StatusGreen,
-                            onClick = it,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    onNavigateToDestinations?.let {
-                        QuickActionCard(
-                            title = "Destinations",
-                            subtitle = "Waypoints config",
-                            icon = Icons.Default.Place,
-                            iconTint = StatusAmber,
-                            onClick = it,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    onNavigateToDeliveries?.let {
-                        QuickActionCard(
-                            title = "Deliveries",
-                            subtitle = "Dispatches & missions",
-                            icon = Icons.Default.LocalShipping,
-                            iconTint = Slate700,
-                            onClick = it,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
+                TelemetryTile(
+                    label = "MODE",
+                    value = robotStatus.control_mode,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TelemetryTile(
+                    label = "FRONT",
+                    value = front?.let { "${it.toInt()} cm" } ?: "--",
+                    valueColor = if (frontIsClose) StatusAmber else Slate900,
+                    modifier = Modifier.weight(1f)
+                )
+                TelemetryTile(
+                    label = "THRESHOLD",
+                    value = threshold?.let { "${it.toInt()} cm" } ?: "--",
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TelemetryTile(
+                    label = "SAVED ROUTES",
+                    value = roverTelemetry.route_count.toString(),
+                    modifier = Modifier.weight(1f)
+                )
+                TelemetryTile(
+                    label = "WIFI CLIENTS",
+                    value = roverTelemetry.wifi_clients?.toString() ?: "--",
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
+
+        Text(
+            text = "POSE",
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = FontFamily.Monospace,
+            color = Slate500
+        )
+
+        // The rover's own 3D twin, straight from the rover's report.
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(280.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .border(1.dp, BorderHairline, RoundedCornerShape(6.dp))
+                .testTag("rover_twin")
+        ) {
+            RoverTwin(
+                scene = twinState.scene ?: RoverScene(),
+                modifier = Modifier.fillMaxSize()
+            )
+            StatusBadge(
+                status = when (twinState.link) {
+                    RoverLinkState.DIRECT -> "DIRECT"
+                    RoverLinkState.VIA_BACKEND -> "VIA BACKEND"
+                    RoverLinkState.UNREACHABLE -> "UNREACHABLE"
+                },
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(8.dp)
+            )
+        }
+
+        Text(
+            text = when (twinState.link) {
+                RoverLinkState.DIRECT ->
+                    "Live from the rover's own endpoint. Reported telemetry, not a verified physical position."
+                RoverLinkState.VIA_BACKEND ->
+                    "The rover is not reachable from this device, so the backend's last report is shown."
+                RoverLinkState.UNREACHABLE ->
+                    "No rover report. Connect to the SMART-MATE network to see the rover."
+            },
+            fontSize = 11.sp,
+            color = Slate500
+        )
 
         Card(
             shape = RoundedCornerShape(6.dp),
@@ -316,33 +355,8 @@ fun DashboardScreen(
                 )
                 KeyValRow(
                     label = "Control Mode",
-                    value = null,
-                    trailingContent = {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .border(1.dp, ActionBlue.copy(alpha = 0.3f), RoundedCornerShape(4.dp))
-                                .background(ActionBlueSubtle, RoundedCornerShape(4.dp))
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
-                        ) {
-                            Text(
-                                text = robotStatus.control_mode,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = FontFamily.Monospace,
-                                color = ActionBlue
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            if (canAdministerRobot) {
-                                Text(
-                                    text = "Change",
-                                    fontSize = 11.sp,
-                                    color = ActionBlue
-                                )
-                            }
-                        }
-                    },
-                    onClick = onOpenModeDialog.takeIf { canAdministerRobot }
+                    value = robotStatus.control_mode,
+                    isMonospace = true
                 )
                 KeyValRow(
                     label = "Safety State",
@@ -357,17 +371,6 @@ fun DashboardScreen(
                     value = null,
                     trailingContent = {
                         StatusBadge(status = robotStatus.slam_state)
-                    }
-                )
-                KeyValRow(
-                    label = "Battery Level",
-                    value = robotStatus.battery_level?.let { "${it.toInt()}%" } ?: "N/A",
-                    isMonospace = true,
-                    valueColor = when {
-                        robotStatus.battery_level == null -> Slate500
-                        robotStatus.battery_level!! < 20f -> StatusRed
-                        robotStatus.battery_level!! < 50f -> StatusAmber
-                        else -> StatusGreen
                     }
                 )
                 KeyValRow(
@@ -387,57 +390,37 @@ fun DashboardScreen(
 }
 
 @Composable
-private fun QuickActionCard(
-    title: String,
-    subtitle: String,
-    icon: ImageVector,
-    iconTint: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
+private fun TelemetryTile(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    valueColor: Color = Slate900
 ) {
-    Card(
-        shape = RoundedCornerShape(6.dp),
-        colors = CardDefaults.cardColors(containerColor = PureWhite),
-        border = androidx.compose.foundation.BorderStroke(1.dp, BorderHairline),
+    Column(
         modifier = modifier
             .clip(RoundedCornerShape(6.dp))
-            .clickable(onClick = onClick)
+            .background(PureWhite)
+            .border(1.dp, BorderHairline, RoundedCornerShape(6.dp))
+            .padding(12.dp)
+            .testTag("telemetry_tile_$label"),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Row(
-            modifier = Modifier.padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(iconTint.copy(alpha = 0.12f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = iconTint,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Slate900,
-                    maxLines = 1
-                )
-                Text(
-                    text = subtitle,
-                    fontSize = 11.sp,
-                    color = Slate500,
-                    maxLines = 1
-                )
-            }
-        }
+        Text(
+            text = label,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = FontFamily.Monospace,
+            color = Slate500,
+            maxLines = 1
+        )
+        Text(
+            text = value,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.SemiBold,
+            fontFamily = FontFamily.Monospace,
+            color = valueColor,
+            maxLines = 1
+        )
     }
 }
 

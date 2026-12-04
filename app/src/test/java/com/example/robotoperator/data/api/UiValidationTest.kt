@@ -26,7 +26,10 @@ class UiValidationTest {
     @Test fun primaryNavigationIsCompactAndToolsRemainRoleRestricted() {
         assertEquals(setOf("DASHBOARD", "DELIVERIES", "MORE"), primaryMainTabNames("ADMIN"))
         assertEquals(setOf("DELIVERIES", "MORE"), primaryMainTabNames("USER"))
-        assertTrue(visibleMainTabNames("ADMIN").containsAll(setOf("MAPPING", "LIVE_CONSOLE", "DESTINATIONS")))
+        // Destinations is a main tab for admins; mapping/live-console were removed.
+        assertTrue(visibleMainTabNames("ADMIN").containsAll(setOf("DASHBOARD", "DESTINATIONS", "DELIVERIES", "MORE")))
+        assertFalse(visibleMainTabNames("ADMIN").contains("MAPPING"))
+        assertFalse(visibleMainTabNames("ADMIN").contains("LIVE_CONSOLE"))
         assertFalse(visibleMainTabNames("USER").contains("MAPPING"))
     }
 
@@ -42,10 +45,34 @@ class UiValidationTest {
     }
 
     @Test fun loadingOnlyAllowedAtSource() {
+        // Two phase dispatch: the rover waits at the pickup point, the
+        // operator loads the parcel and confirms it. The backend accepts the
+        // confirmation in both source states, because the telemetry poll that
+        // reports AT_SOURCE can lag one cycle behind GO_TO_SOURCE.
         assertTrue(isDeliveryActionAvailable(Delivery("d", status = "AT_SOURCE"), DeliveryAction.CONFIRM_LOADING))
-        listOf("IDLE", "GO_TO_SOURCE", "GO_TO_DESTINATION", "ARRIVED").forEach {
+        assertTrue(isDeliveryActionAvailable(Delivery("d", status = "GO_TO_SOURCE"), DeliveryAction.CONFIRM_LOADING))
+        listOf("IDLE", "GO_TO_DESTINATION", "ARRIVED", "DELIVERED", "RETURN_HOME").forEach {
             assertFalse(isDeliveryActionAvailable(Delivery("d", status = it), DeliveryAction.CONFIRM_LOADING))
         }
         assertTrue(isDeliveryActionVisible("USER", DeliveryAction.CONFIRM_LOADING))
+    }
+
+    @Test fun roverRouteNeedsNoSeparatePickup() {
+        // A saved rover route already carries its own pickup and drop off, so
+        // a route destination can be booked without a source destination.
+        val route = Destination("a", "Office", 0.0, 0.0, robot_id = "r1", route_slot = 2)
+        assertTrue(isValidDeliveryRoute(null, route))
+        assertFalse(isValidDeliveryRoute(null, route.copy(route_slot = null)))
+    }
+
+    @Test fun stepRailShowsTheCurrentStage() {
+        val atSource = Delivery("d", status = "AT_SOURCE")
+        assertEquals(
+            listOf(DeliveryStepState.DONE, DeliveryStepState.CURRENT, DeliveryStepState.TODO, DeliveryStepState.TODO),
+            deliverySteps(atSource).map { it.state }
+        )
+        assertEquals("Next: confirm the package is loaded", nextStepHint(atSource))
+        assertEquals(DeliveryAction.CONFIRM_LOADING, nextDeliveryAction(atSource))
+        assertNull(nextDeliveryAction(Delivery("d", status = "GO_TO_DESTINATION")))
     }
 }

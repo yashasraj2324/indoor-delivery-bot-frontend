@@ -3,6 +3,7 @@ package com.example.robotoperator.data.api
 import android.util.Log
 import com.example.robotoperator.data.model.Pose
 import com.example.robotoperator.data.model.RobotStatus
+import com.example.robotoperator.data.model.RoverTelemetry
 import com.example.robotoperator.data.prefs.ServerSettingsStore
 import com.example.robotoperator.state.RobotStateHolder
 import com.example.robotoperator.state.DashboardConnectionState
@@ -28,6 +29,8 @@ class DashboardWebSocketClient(
         .connectTimeout(10, TimeUnit.SECONDS)
         .build()
 
+    // The generated adapters (@JsonClass) skip unknown names, so a new
+    // backend field never breaks the live telemetry feed.
     private val moshi = Moshi.Builder().add(KotlinJsonAdapterFactory()).build()
     private val robotStatusAdapter = moshi.adapter(RobotStatus::class.java)
     private val poseAdapter = moshi.adapter(Pose::class.java)
@@ -254,6 +257,40 @@ class DashboardWebSocketClient(
                     val connectionState = payloadObj?.optString("connection_state")
                     if (!connectionState.isNullOrBlank()) {
                         stateHolder.updateConnectionState(connectionState)
+                    }
+                    if (payloadObj != null) {
+                        stateHolder.updateRoverTelemetry(
+                            RoverTelemetry(
+                                rover_state = payloadObj.optString("rover_state"),
+                                rover_mode = payloadObj.optString("rover_mode"),
+                                front_distance_cm = if (payloadObj.has("front_distance_cm")) {
+                                    payloadObj.optDouble("front_distance_cm").toFloat()
+                                } else {
+                                    null
+                                },
+                                obstacle_threshold_cm = if (payloadObj.has("obstacle_threshold_cm")) {
+                                    payloadObj.optDouble("obstacle_threshold_cm").toFloat()
+                                } else {
+                                    null
+                                },
+                                route_count = payloadObj.optInt("route_count"),
+                                wifi_clients = if (payloadObj.has("wifi_clients")) {
+                                    payloadObj.optInt("wifi_clients")
+                                } else {
+                                    null
+                                },
+                                uptime_s = if (payloadObj.has("uptime_s")) {
+                                    payloadObj.optLong("uptime_s")
+                                } else {
+                                    null
+                                },
+                                selected_route = if (payloadObj.has("selected_route")) {
+                                    payloadObj.optInt("selected_route")
+                                } else {
+                                    null
+                                }
+                            )
+                        )
                     }
                 }
                 "robot.emergency_stop" -> {
