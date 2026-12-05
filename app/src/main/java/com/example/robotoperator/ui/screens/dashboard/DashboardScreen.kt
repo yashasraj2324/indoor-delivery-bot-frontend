@@ -110,17 +110,17 @@ fun DashboardScreen(
             .fillMaxSize()
             .background(SurfaceCanvas)
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(Spacing.screen),
+        verticalArrangement = Arrangement.spacedBy(Spacing.lg)
     ) {
         if (!isLiveConnected) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(4.dp))
+                    .clip(RoundedCornerShape(Radius.xs))
                     .background(StatusAmberBg)
-                    .border(1.dp, StatusAmberBorder, RoundedCornerShape(4.dp))
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .border(1.dp, StatusAmberBorder, RoundedCornerShape(Radius.xs))
+                    .padding(horizontal = Spacing.md, vertical = Spacing.sm)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -134,11 +134,9 @@ fun DashboardScreen(
                             DashboardConnectionState.AUTH_REQUIRED -> "Dashboard authorization is required. Sign in again."
                             else -> "Live updates disconnected. Refresh to request the latest status."
                         },
-                        modifier = Modifier.weight(1f).padding(end = 8.dp),
-                        fontSize = 12.sp,
-                        color = StatusAmber,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Medium
+                        modifier = Modifier.weight(1f).padding(end = Spacing.sm),
+                        style = SmartMateType.monoSm,
+                        color = StatusAmber
                     )
                     TextButton(
                         onClick = { refreshStatus() },
@@ -146,7 +144,7 @@ fun DashboardScreen(
                         enabled = !isRefreshing,
                         modifier = Modifier.heightIn(min = 48.dp)
                     ) {
-                        Text("Refresh", fontSize = 14.sp, color = ActionBlue)
+                        Text("Refresh", style = SmartMateType.labelMd, color = ActionBlue)
                     }
                 }
             }
@@ -156,24 +154,23 @@ fun DashboardScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(RoundedCornerShape(Radius.md))
                     .background(PureWhite)
-                    .border(1.dp, BorderHairline, RoundedCornerShape(6.dp))
-                    .padding(24.dp),
+                    .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
+                    .padding(Spacing.xl),
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = "No robot registered",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Slate900
+                        style = SmartMateType.headlineSm,
+                        color = TextPrimary
                     )
                     Text(
                         text = "Open More > User & Robot Access to register a robot.",
-                        fontSize = 13.sp,
-                        color = Slate500,
-                        modifier = Modifier.padding(top = 4.dp)
+                        style = SmartMateType.bodySm,
+                        color = TextSecondary,
+                        modifier = Modifier.padding(top = Spacing.xs)
                     )
                 }
             }
@@ -181,16 +178,15 @@ fun DashboardScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(4.dp))
+                    .clip(RoundedCornerShape(Radius.xs))
                     .background(StatusRedBg)
-                    .border(1.dp, StatusRedBorder, RoundedCornerShape(4.dp))
-                    .padding(10.dp)
+                    .border(1.dp, StatusRedBorder, RoundedCornerShape(Radius.xs))
+                    .padding(Spacing.md)
             ) {
                 Text(
                     text = restError ?: "Error fetching status",
                     color = StatusRed,
-                    fontSize = 12.sp,
-                    fontFamily = FontFamily.Monospace
+                    style = SmartMateType.monoSm
                 )
             }
         }
@@ -198,18 +194,16 @@ fun DashboardScreen(
         // Telemetry tiles: the operator reads the machine state here.
         Text(
             text = "TELEMETRY",
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.Monospace,
-            color = Slate500
+            style = SmartMateType.labelMono,
+            color = TextSecondary
         )
 
         val front = roverTelemetry.front_distance_cm
         val threshold = roverTelemetry.obstacle_threshold_cm
         val frontIsClose = front != null && threshold != null && threshold > 0f && front < threshold
 
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 TelemetryTile(
                     label = "STATE",
                     value = roverTelemetry.rover_state.ifBlank { robotStatus.status },
@@ -221,7 +215,7 @@ fun DashboardScreen(
                     modifier = Modifier.weight(1f)
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 TelemetryTile(
                     label = "FRONT",
                     value = front?.let { "${it.toInt()} cm" } ?: "--",
@@ -234,7 +228,7 @@ fun DashboardScreen(
                     modifier = Modifier.weight(1f)
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 TelemetryTile(
                     label = "SAVED ROUTES",
                     value = roverTelemetry.route_count.toString(),
@@ -250,10 +244,8 @@ fun DashboardScreen(
 
         Text(
             text = "POSE",
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.Monospace,
-            color = Slate500
+            style = SmartMateType.labelMono,
+            color = TextSecondary
         )
 
         // The rover's own 3D twin, straight from the rover's report.
@@ -261,8 +253,8 @@ fun DashboardScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(280.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .border(1.dp, BorderHairline, RoundedCornerShape(6.dp))
+                .clip(RoundedCornerShape(Radius.md))
+                .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
                 .testTag("rover_twin")
         ) {
             RoverTwin(
@@ -290,31 +282,29 @@ fun DashboardScreen(
                 RoverLinkState.UNREACHABLE ->
                     "No rover report. Connect to the SMART-MATE network to see the rover."
             },
-            fontSize = 11.sp,
-            color = Slate500
+            style = SmartMateType.bodySm,
+            color = TextSecondary
         )
 
         Card(
-            shape = RoundedCornerShape(6.dp),
+            shape = RoundedCornerShape(Radius.md),
             colors = CardDefaults.cardColors(containerColor = PureWhite),
             modifier = Modifier
                 .fillMaxWidth()
-                .border(1.dp, BorderHairline, RoundedCornerShape(6.dp))
+                .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                        .padding(horizontal = Spacing.screen, vertical = Spacing.md),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = "ROBOT STATUS OVERVIEW",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace,
-                        color = Slate500
+                        style = SmartMateType.labelMono,
+                        color = TextSecondary
                     )
                     IconButton(
                         onClick = { refreshStatus() },
@@ -333,7 +323,7 @@ fun DashboardScreen(
                             Icon(
                                 imageVector = Icons.Default.Refresh,
                                 contentDescription = "Refresh",
-                                tint = Slate600,
+                                tint = TextSecondary,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -398,26 +388,22 @@ private fun TelemetryTile(
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(Radius.md))
             .background(PureWhite)
-            .border(1.dp, BorderHairline, RoundedCornerShape(6.dp))
-            .padding(12.dp)
+            .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
+            .padding(Spacing.md)
             .testTag("telemetry_tile_$label"),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs)
     ) {
         Text(
             text = label,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.Monospace,
-            color = Slate500,
+            style = SmartMateType.labelMono,
+            color = TextSecondary,
             maxLines = 1
         )
         Text(
             text = value,
-            fontSize = 20.sp,
-            fontWeight = FontWeight.SemiBold,
-            fontFamily = FontFamily.Monospace,
+            style = SmartMateType.headlineMd,
             color = valueColor,
             maxLines = 1
         )

@@ -10,6 +10,9 @@ import androidx.compose.ui.unit.sp
  *
  * Sizes keep their previous values so existing screens do not reflow on this pass. The
  * design-system scale lives in [SmartMateType] and is applied screen by screen.
+ *
+ * Slots deliberately carry no colour. Text inherits the ambient content colour, so a label inside
+ * a filled button renders white instead of taking the surface text colour.
  */
 val Typography = Typography(
     headlineLarge = TextStyle(
@@ -18,70 +21,60 @@ val Typography = Typography(
         fontSize = 22.sp,
         lineHeight = 28.sp,
         letterSpacing = (-0.2).sp,
-        color = Slate900
     ),
     headlineMedium = TextStyle(
         fontFamily = ArchivoFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 18.sp,
         lineHeight = 24.sp,
-        color = Slate900
     ),
     titleLarge = TextStyle(
         fontFamily = ArchivoFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 16.sp,
         lineHeight = 22.sp,
-        color = Slate900
     ),
     titleMedium = TextStyle(
         fontFamily = ArchivoFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 15.sp,
         lineHeight = 20.sp,
-        color = Slate800
     ),
     bodyLarge = TextStyle(
         fontFamily = CommissionerFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 15.sp,
         lineHeight = 22.sp,
-        color = Slate800
     ),
     bodyMedium = TextStyle(
         fontFamily = CommissionerFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
         lineHeight = 20.sp,
-        color = Slate700
     ),
     bodySmall = TextStyle(
         fontFamily = CommissionerFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
         lineHeight = 16.sp,
-        color = Slate500
     ),
     labelLarge = TextStyle(
         fontFamily = CommissionerFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 14.sp,
         lineHeight = 18.sp,
-        color = Slate800
     ),
     labelMedium = TextStyle(
         fontFamily = SourceCodeProFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
         lineHeight = 16.sp,
-        color = Slate700
     ),
     labelSmall = TextStyle(
         fontFamily = SourceCodeProFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 11.sp,
         lineHeight = 14.sp,
-        color = Slate600
     )
 )
 
