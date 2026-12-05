@@ -28,8 +28,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.robotoperator.data.api.ApiClient
@@ -126,11 +124,11 @@ fun DeliveriesScreen(
                 },
                 containerColor = ActionBlue,
                 contentColor = PureWhite,
-                shape = RoundedCornerShape(6.dp),
+                shape = RoundedCornerShape(Radius.sm),
                 modifier = Modifier.testTag("create_delivery_fab")
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 16.dp),
+                    modifier = Modifier.padding(horizontal = Spacing.lg),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
@@ -138,8 +136,8 @@ fun DeliveriesScreen(
                         contentDescription = "New Delivery",
                         modifier = Modifier.size(18.dp)
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("New delivery", fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    Spacer(modifier = Modifier.width(Spacing.xs))
+                    Text("New delivery", style = SmartMateType.labelLg)
                 }
             }
         },
@@ -149,8 +147,8 @@ fun DeliveriesScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(Spacing.screen),
+            verticalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -159,10 +157,8 @@ fun DeliveriesScreen(
             ) {
                 Text(
                     text = if (isAdmin) "Deliveries" else "My deliveries",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace,
-                    color = Slate500
+                    style = SmartMateType.labelMono,
+                    color = TextSecondary
                 )
                 IconButton(
                     onClick = { loadData() },
@@ -172,7 +168,7 @@ fun DeliveriesScreen(
                     Icon(
                         imageVector = Icons.Default.Refresh,
                         contentDescription = "Refresh",
-                        tint = Slate600,
+                        tint = TextSecondary,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -182,22 +178,21 @@ fun DeliveriesScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(4.dp))
+                        .clip(RoundedCornerShape(Radius.xs))
                         .background(StatusRedBg)
-                        .border(1.dp, StatusRedBorder, RoundedCornerShape(4.dp))
-                        .padding(10.dp)
+                        .border(1.dp, StatusRedBorder, RoundedCornerShape(Radius.xs))
+                        .padding(Spacing.md)
                 ) {
                     Text(
                         text = errorMessage!!,
-                        color = StatusRed,
-                        fontSize = 12.sp,
-                        fontFamily = FontFamily.Monospace
+                        style = SmartMateType.monoSm,
+                        color = StatusRed
                     )
                 }
             }
 
             OutlinedTextField(value = search, onValueChange = { search = it }, label = { Text("Search pickup, destination, status or ID") }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("delivery_search"))
-            if (!isAdmin) Text("Use New delivery to choose pickup and destination. An operator dispatches the robot.", style = MaterialTheme.typography.bodyMedium, color = Slate600)
+            if (!isAdmin) Text("Use New delivery to choose pickup and destination. An operator dispatches the robot.", style = SmartMateType.bodySm, color = TextSecondary)
             if (errorMessage != null) TextButton(onClick = { loadData() }) { Text("Retry") }
             when {
                 isLoading -> {
@@ -207,8 +202,8 @@ fun DeliveriesScreen(
                     ) {
                         Text(
                             text = "Loading deliveries...",
-                            fontSize = 14.sp,
-                            color = Slate500
+                            style = SmartMateType.bodyMd,
+                            color = TextSecondary
                         )
                     }
                 }
@@ -221,8 +216,8 @@ fun DeliveriesScreen(
                     ) {
                         Text(
                             text = if (errorMessage != null) "Deliveries could not be loaded. Tap Retry to try again." else if (search.isNotBlank()) "No matching deliveries. Try a different search." else if (isAdmin) "No deliveries yet. Create a delivery to choose its destination." else "No deliveries assigned to your account yet.",
-                            fontSize = 14.sp,
-                            color = Slate500
+                            style = SmartMateType.bodyMd,
+                            color = TextSecondary
                         )
                     }
                 }
@@ -234,19 +229,19 @@ fun DeliveriesScreen(
                         items(filteredDeliveries, key = { it.id }) { delivery ->
                             val nextAction = nextDeliveryAction(delivery)
                             Card(
-                                shape = RoundedCornerShape(6.dp),
+                                shape = RoundedCornerShape(Radius.md),
                                 colors = CardDefaults.cardColors(containerColor = PureWhite),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .border(1.dp, BorderHairline, RoundedCornerShape(6.dp))
+                                    .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
                                     .clickable { onSelectDelivery(delivery.id) }
                                     .testTag("delivery_item_${delivery.id}")
                             ) {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        .padding(Spacing.lg),
+                                    verticalArrangement = Arrangement.spacedBy(Spacing.sm)
                                 ) {
                                     // Status, destination and id on one line.
                                     Row(
@@ -262,25 +257,22 @@ fun DeliveriesScreen(
                                                 ?: delivery.source_name
                                                 ?: "Delivery ${delivery.id.take(8)}",
                                             modifier = Modifier.weight(1f),
-                                            fontSize = 15.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = Slate900,
+                                            style = SmartMateType.titleMd,
+                                            color = TextPrimary,
                                             maxLines = 1
                                         )
                                         Text(
                                             text = "#${delivery.id.take(8)}",
-                                            fontSize = 11.sp,
-                                            fontFamily = FontFamily.Monospace,
-                                            color = Slate500
+                                            style = SmartMateType.monoSm,
+                                            color = TextSecondary
                                         )
                                     }
 
                                     StopRules.markerCheckText(delivery.marker_check)?.let { text ->
                                         Text(
                                             text = text,
-                                            fontSize = 11.sp,
-                                            fontFamily = FontFamily.Monospace,
-                                            color = if (delivery.marker_check == "NOT_SEEN") StatusRed else Slate500,
+                                            style = SmartMateType.monoSm,
+                                            color = if (delivery.marker_check == "NOT_SEEN") StatusRed else TextSecondary,
                                             modifier = Modifier.testTag("marker_check_${delivery.id}")
                                         )
                                     }
@@ -293,17 +285,15 @@ fun DeliveriesScreen(
                                         delivery.source_name?.let { source ->
                                             Text(
                                                 text = "PICKUP  $source",
-                                                fontSize = 11.sp,
-                                                fontFamily = FontFamily.Monospace,
-                                                color = Slate500,
+                                                style = SmartMateType.monoSm,
+                                                color = TextSecondary,
                                                 maxLines = 1
                                             )
                                         }
                                         Text(
                                             text = "ROVER  ${robotStatus.name.ifBlank { delivery.robot_id.orEmpty() }}",
-                                            fontSize = 11.sp,
-                                            fontFamily = FontFamily.Monospace,
-                                            color = Slate500,
+                                            style = SmartMateType.monoSm,
+                                            color = TextSecondary,
                                             maxLines = 1
                                         )
                                     }
@@ -313,9 +303,8 @@ fun DeliveriesScreen(
                                     nextStepHint(delivery)?.let { hint ->
                                         Text(
                                             text = hint,
-                                            fontSize = 11.sp,
-                                            fontFamily = FontFamily.Monospace,
-                                            color = Slate500
+                                            style = SmartMateType.bodySm,
+                                            color = TextSecondary
                                         )
                                     }
 
@@ -328,20 +317,19 @@ fun DeliveriesScreen(
                                                 .fillMaxWidth()
                                                 .heightIn(min = 48.dp)
                                                 .testTag("delivery_action_${delivery.id}"),
-                                            shape = RoundedCornerShape(6.dp),
+                                            shape = RoundedCornerShape(Radius.sm),
                                             colors = ButtonDefaults.buttonColors(containerColor = ActionBlue)
                                         ) {
                                             Text(
                                                 deliveryActionLabel(nextAction),
-                                                fontSize = 13.sp,
-                                                fontWeight = FontWeight.SemiBold
+                                                style = SmartMateType.labelLg
                                             )
                                         }
                                     } else if (nextAction == null && !isDeliveryLifecycleComplete(delivery)) {
                                         Text(
                                             text = "Waiting for the rover - no action needed",
-                                            fontSize = 11.sp,
-                                            color = Slate500,
+                                            style = SmartMateType.bodySm,
+                                            color = TextSecondary,
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .testTag("delivery_waiting_${delivery.id}")
@@ -420,10 +408,10 @@ fun DeliveriesScreen(
                             }
                         },
                         enabled = isValidDeliveryRoute(destinations.firstOrNull { it.id == selectedSourceId }, destinations.firstOrNull { it.id == selectedDestinationId }) && !isCreating,
-                        shape = RoundedCornerShape(6.dp),
+                        shape = RoundedCornerShape(Radius.sm),
                         colors = ButtonDefaults.buttonColors(containerColor = ActionBlue)
                     ) {
-                        Text(if (isCreating) "Creating…" else "Create delivery")
+                        Text(if (isCreating) "Creating…" else "Create delivery", style = SmartMateType.labelLg)
                     }
                 },
                 dismissButton = {
