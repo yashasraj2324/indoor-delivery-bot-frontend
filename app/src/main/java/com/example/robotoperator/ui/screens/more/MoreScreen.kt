@@ -47,7 +47,8 @@ fun MoreScreen(
     onNavigateToMapping: () -> Unit,
     onNavigateToConsole: () -> Unit,
     onNavigateToDestinations: () -> Unit,
-    onNavigateToDemo: () -> Unit
+    onNavigateToDemo: () -> Unit,
+    onNavigateToRoverConsole: () -> Unit = {}
 ) {
     val coroutineScope = rememberCoroutineScope()
     val currentUser by authManager.currentUser.collectAsState()
@@ -193,6 +194,7 @@ fun MoreScreen(
                     HorizontalDivider(color = BorderHairline)
                     MoreMenuItem(Icons.Default.Map, "Mapping", "Create and inspect mapping sessions", "menu_mapping", onNavigateToMapping)
                     MoreMenuItem(Icons.Default.Videocam, "Robot console", "Reported poses and robot connection settings", "menu_console", onNavigateToConsole)
+                    MoreMenuItem(Icons.Default.PlayCircleOutline, "Rover console (ESP32)", "Drive, routes, delivery, camera and log for the SMART-MATE rover", "menu_rover_console", onNavigateToRoverConsole)
                     MoreMenuItem(Icons.Default.Place, "Destinations", "Manage map-linked delivery locations", "menu_destinations", onNavigateToDestinations)
                     HorizontalDivider(color = BorderHairline)
                     MoreMenuItem(

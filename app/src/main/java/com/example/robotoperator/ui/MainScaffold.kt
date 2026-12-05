@@ -35,6 +35,7 @@ import com.example.robotoperator.ui.screens.mapping.MappingListScreen
 import com.example.robotoperator.ui.screens.more.EventsScreen
 import com.example.robotoperator.ui.screens.more.DemoScreen
 import com.example.robotoperator.ui.screens.more.MoreScreen
+import com.example.robotoperator.ui.screens.rover.RoverConsoleScreen
 import com.example.robotoperator.ui.screens.more.UsersScreen
 import com.example.robotoperator.ui.screens.server.ServerSettingsScreen
 import com.example.ui.theme.ActionBlue
@@ -60,6 +61,7 @@ sealed class SubScreen {
     object Users : SubScreen()
     object ServerSettings : SubScreen()
     object Demo : SubScreen()
+    object RoverConsole : SubScreen()
 }
 
 @Composable
@@ -305,6 +307,7 @@ fun MainScaffold(
                     )
                 }
                 is SubScreen.Demo -> DemoScreen(apiClient = apiClient, onNavigateBack = { currentSubScreen = SubScreen.None })
+                is SubScreen.RoverConsole -> RoverConsoleScreen(apiClient = apiClient, onNavigateBack = { currentSubScreen = SubScreen.None })
                 is SubScreen.None -> {
                     when (currentTab) {
                         MainTab.DASHBOARD -> {
@@ -378,7 +381,8 @@ fun MainScaffold(
                                 onNavigateToMapping = { if (isAdmin) currentTab = MainTab.MAPPING },
                                 onNavigateToConsole = { if (isAdmin) currentTab = MainTab.LIVE_CONSOLE },
                                 onNavigateToDestinations = { if (isAdmin) currentTab = MainTab.DESTINATIONS },
-                                onNavigateToDemo = { if (isAdmin) currentSubScreen = SubScreen.Demo }
+                                onNavigateToDemo = { if (isAdmin) currentSubScreen = SubScreen.Demo },
+                                onNavigateToRoverConsole = { if (isAdmin) currentSubScreen = SubScreen.RoverConsole }
                             )
                         }
                     }

@@ -173,4 +173,40 @@ interface ApiService {
 
     @GET("admin/users/{user_id}/robots")
     suspend fun getUserRobots(@Path("user_id") userId: String): List<RobotAccessGrant>
+
+    // SMART-MATE rover console (backend /rover, ESP32 reached over the LAN)
+    @GET("rover/robots")
+    suspend fun getRoverRobots(): List<RoverRobotSummary>
+
+    @GET("rover/{id}/status")
+    suspend fun getRoverStatus(@Path("id") robotId: String): RoverStatusEnvelope
+
+    @GET("rover/{id}/routes/{slot}/map")
+    suspend fun getRoverRouteMap(@Path("id") robotId: String, @Path("slot") slot: Int): Response<RoverRouteMap>
+
+    @POST("rover/{id}/drive")
+    suspend fun roverDrive(@Path("id") robotId: String, @Body body: RoverDriveRequest): Response<RoverActionReply>
+
+    @POST("rover/{id}/speed")
+    suspend fun roverSpeed(@Path("id") robotId: String, @Body body: RoverSpeedRequest): Response<RoverActionReply>
+
+    @POST("rover/{id}/actions/{name}")
+    suspend fun roverAction(
+        @Path("id") robotId: String,
+        @Path("name") name: String,
+        @Body body: RoverActionRequest
+    ): Response<RoverActionReply>
+
+    @Streaming
+    @GET("rover/{id}/camera/frame.jpg")
+    suspend fun getRoverCameraFrame(@Path("id") robotId: String): Response<okhttp3.ResponseBody>
+
+    @GET("rover/robots/{id}/link")
+    suspend fun getRoverLink(@Path("id") robotId: String): RoverLinkResponse
+
+    @PUT("rover/robots/{id}/link")
+    suspend fun setRoverLink(@Path("id") robotId: String, @Body body: RoverLinkRequest): RoverLinkResponse
+
+    @DELETE("rover/robots/{id}/link")
+    suspend fun deleteRoverLink(@Path("id") robotId: String): Response<Unit>
 }
