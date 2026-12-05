@@ -20,13 +20,21 @@ private val LightColorScheme = lightColorScheme(
     surface = PureWhite,
     onSurface = Slate900,
     surfaceVariant = SurfaceCanvas,
-    onSurfaceVariant = Slate700,
+    onSurfaceVariant = TextSecondary,
     outline = BorderHairline,
     outlineVariant = Slate200,
     error = StatusRed,
     onError = PureWhite,
     errorContainer = StatusRedBg,
-    onErrorContainer = StatusRed
+    onErrorContainer = OnDangerContainer,
+
+    // The unset M3 defaults are purple-tinted neutrals, which is why cards and sheets rendered
+    // lavender. Pin every container surface to the design system's white/slate pair.
+    surfaceContainerLowest = PureWhite,
+    surfaceContainerLow = PureWhite,
+    surfaceContainer = PureWhite,
+    surfaceContainerHigh = PureWhite,
+    surfaceContainerHighest = PureWhite
 )
 
 val TechnicalShapes = Shapes(

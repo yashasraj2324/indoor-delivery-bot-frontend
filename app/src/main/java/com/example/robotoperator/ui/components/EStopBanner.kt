@@ -11,13 +11,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.example.ui.theme.PureWhite
-import com.example.ui.theme.StatusRed
+import com.example.ui.theme.*
 
+/**
+ * Backend emergency-stop banner.
+ *
+ * The wording is deliberately unchanged: a recorded backend stop is not evidence that the motors
+ * physically stopped, and only `physicalExecutionConfirmed == true` may claim otherwise.
+ */
 @Composable
 fun EStopBanner(
     errorMessage: String?,
@@ -31,7 +33,7 @@ fun EStopBanner(
         modifier = modifier
             .fillMaxWidth()
             .background(StatusRed)
-            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .padding(horizontal = Spacing.screen, vertical = Spacing.sm)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -48,19 +50,17 @@ fun EStopBanner(
                     tint = PureWhite,
                     modifier = Modifier.size(20.dp)
                 )
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(Spacing.sm))
                 Column {
                     Text(
                         text = "BACKEND E-STOP STATE",
-                        color = PureWhite,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace
+                        style = SmartMateType.labelEstop,
+                        color = PureWhite
                     )
                     Text(
                         text = "A backend stop request/state is recorded; physical execution is not implied.",
-                        color = PureWhite.copy(alpha = 0.9f),
-                        fontSize = 11.sp
+                        style = SmartMateType.bodySm,
+                        color = PureWhite.copy(alpha = 0.9f)
                     )
                 }
             }
@@ -72,8 +72,8 @@ fun EStopBanner(
                     containerColor = PureWhite,
                     contentColor = StatusRed
                 ),
-                shape = RoundedCornerShape(4.dp),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                shape = RoundedCornerShape(Radius.xs),
+                contentPadding = PaddingValues(horizontal = Spacing.md, vertical = 6.dp),
                 modifier = Modifier
                     .defaultMinSize(minHeight = 48.dp)
                     .testTag("reset_estop_button")
@@ -87,8 +87,7 @@ fun EStopBanner(
                 } else {
                     Text(
                         text = "Reset E-Stop",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
+                        style = SmartMateType.labelMd
                     )
                 }
             }
@@ -100,8 +99,8 @@ fun EStopBanner(
                 false -> "not confirmed"
                 null -> "not reported by backend"
             }}",
-            color = PureWhite,
-            fontSize = 11.sp
+            style = SmartMateType.bodySm,
+            color = PureWhite
         )
 
         if (!errorMessage.isNullOrBlank()) {
@@ -109,15 +108,14 @@ fun EStopBanner(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(4.dp))
+                    .clip(RoundedCornerShape(Radius.xs))
                     .background(PureWhite.copy(alpha = 0.15f))
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                    .padding(horizontal = Spacing.sm, vertical = Spacing.xs)
             ) {
                 Text(
                     text = errorMessage,
-                    color = PureWhite,
-                    fontSize = 11.sp,
-                    fontFamily = FontFamily.Monospace
+                    style = SmartMateType.monoSm,
+                    color = PureWhite
                 )
             }
         }

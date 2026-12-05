@@ -13,21 +13,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.robotoperator.data.model.Delivery
 import com.example.robotoperator.data.model.DeliveryStepState
 import com.example.robotoperator.data.model.deliverySteps
-import com.example.ui.theme.ActionBlue
-import com.example.ui.theme.BorderHairline
-import com.example.ui.theme.PureWhite
-import com.example.ui.theme.Slate500
-import com.example.ui.theme.StatusAmberBg
-import com.example.ui.theme.StatusAmberBorder
+import com.example.ui.theme.*
 
 /**
  * Four step rail: PICKUP - LOADED - TRAVEL - DELIVERED.
@@ -42,7 +34,7 @@ internal fun DeliveryProgressRail(
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
     ) {
         deliverySteps(delivery).forEach { step ->
             val background = when (step.state) {
@@ -52,29 +44,28 @@ internal fun DeliveryProgressRail(
             }
             val foreground = when (step.state) {
                 DeliveryStepState.DONE -> PureWhite
-                DeliveryStepState.CURRENT -> Color(0xFF92400E)
-                DeliveryStepState.TODO -> Slate500
+                DeliveryStepState.CURRENT -> OnWarningContainer
+                DeliveryStepState.TODO -> TextSecondary
             }
             val border = when (step.state) {
                 DeliveryStepState.DONE -> ActionBlue
                 DeliveryStepState.CURRENT -> StatusAmberBorder
                 DeliveryStepState.TODO -> BorderHairline
             }
+            val shape = RoundedCornerShape(Radius.xs)
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(4.dp))
+                    .clip(shape)
                     .background(background)
-                    .border(1.dp, border, RoundedCornerShape(4.dp))
-                    .padding(vertical = 4.dp)
+                    .border(1.dp, border, shape)
+                    .padding(vertical = Spacing.xs)
                     .testTag("delivery_step_${step.label}"),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = step.label,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace,
+                    style = SmartMateType.labelMono.copy(fontSize = 10.sp),
                     color = foreground
                 )
             }

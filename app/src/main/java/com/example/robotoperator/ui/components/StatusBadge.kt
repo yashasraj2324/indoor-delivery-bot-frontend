@@ -2,52 +2,63 @@ package com.example.robotoperator.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.ui.theme.*
 
+/**
+ * Compact status badge: coloured container, hairline border, status dot and a monospace label.
+ *
+ * Matches the design system's `badge-*` component. Colour alone never carries the meaning — the
+ * label always states the status in words.
+ */
 @Composable
 fun StatusBadge(
     status: String,
     modifier: Modifier = Modifier
 ) {
     val cleanStatus = status.trim().uppercase()
-    val (bgColor, textColor, borderColor) = when (cleanStatus) {
+    val (bgColor, textColor, dotColor) = when (cleanStatus) {
         "ONLINE", "OK", "TRACKING", "SAFE", "COMPLETED", "ACTIVE", "GO_TO_SOURCE", "GO_TO_DESTINATION", "DELIVERED" ->
-            Triple(StatusGreenBg, Color(0xFF166534), StatusGreenBorder)
+            Triple(StatusGreenBg, OnSuccessContainer, StatusGreen)
 
         "PAUSED", "SLOW", "REPLAN", "RELOCATING", "WARNING", "WARN", "STALE", "AT_SOURCE", "ARRIVED", "RETURN_HOME" ->
-            Triple(StatusAmberBg, Color(0xFF92400E), StatusAmberBorder)
+            Triple(StatusAmberBg, OnWarningContainer, StatusAmber)
 
         "EMERGENCY_STOP", "STOP", "LOST", "FAULT", "CANCELLED", "FAILED", "ERROR", "CRITICAL" ->
-            Triple(StatusRedBg, StatusRed, StatusRedBorder)
+            Triple(StatusRedBg, OnDangerContainer, StatusRed)
 
         else ->
-            Triple(StatusGreyBg, StatusGrey, StatusGreyBorder)
+            Triple(StatusGreyBg, Slate700, StatusGrey)
     }
 
-    Box(
+    val shape = RoundedCornerShape(Radius.xs)
+    Row(
         modifier = modifier
-            .border(1.dp, borderColor, RoundedCornerShape(4.dp))
-            .background(bgColor, RoundedCornerShape(4.dp))
-            .padding(horizontal = 8.dp, vertical = 4.dp)
+            .border(1.dp, BorderHairline, shape)
+            .background(bgColor, shape)
+            .padding(horizontal = Spacing.sm, vertical = Spacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+        verticalAlignment = Alignment.CenterVertically
     ) {
+        Box(
+            modifier = Modifier
+                .size(6.dp)
+                .background(dotColor, RoundedCornerShape(Radius.full))
+        )
         Text(
             text = cleanStatus.replace("_", " "),
-            color = textColor,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.Monospace,
-            letterSpacing = 0.5.sp
+            style = SmartMateType.labelMono,
+            color = textColor
         )
     }
 }

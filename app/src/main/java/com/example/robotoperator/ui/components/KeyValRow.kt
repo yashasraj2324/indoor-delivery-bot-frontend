@@ -8,19 +8,24 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.ui.theme.*
 
+/**
+ * One label/value row of the telemetry and delivery detail lists.
+ *
+ * Values are right-aligned; machine-readable values use the monospace family so digits line up
+ * between rows.
+ */
 @Composable
 fun KeyValRow(
     label: String,
     value: String?,
     modifier: Modifier = Modifier,
     isMonospace: Boolean = false,
-    valueColor: androidx.compose.ui.graphics.Color = Slate900,
+    valueColor: Color = Slate900,
     showDivider: Boolean = true,
     trailingContent: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null
@@ -38,16 +43,15 @@ fun KeyValRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = Spacing.screen, vertical = Spacing.md),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = label,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Normal,
-                color = Slate600,
-                modifier = Modifier.weight(0.4f).padding(end = 12.dp)
+                style = SmartMateType.labelMd,
+                color = TextSecondary,
+                modifier = Modifier.weight(0.4f).padding(end = Spacing.md)
             )
 
             Row(
@@ -59,15 +63,13 @@ fun KeyValRow(
                     Text(
                         text = value,
                         modifier = Modifier.weight(1f, fill = false),
-                        textAlign = androidx.compose.ui.text.style.TextAlign.End,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
-                        fontFamily = if (isMonospace) FontFamily.Monospace else FontFamily.Default,
+                        textAlign = TextAlign.End,
+                        style = if (isMonospace) SmartMateType.monoSm else SmartMateType.bodyMd,
                         color = valueColor
                     )
                 }
                 if (trailingContent != null) {
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(Spacing.sm))
                     trailingContent()
                 }
             }
@@ -76,7 +78,7 @@ fun KeyValRow(
             HorizontalDivider(
                 thickness = 1.dp,
                 color = BorderHairline,
-                modifier = Modifier.padding(horizontal = 16.dp)
+                modifier = Modifier.padding(horizontal = Spacing.screen)
             )
         }
     }
