@@ -132,9 +132,8 @@ fun DeliveryDetailScreen(
                 title = {
                     Text(
                         text = "Delivery ${deliveryId.take(8)}",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Slate900
+                        style = SmartMateType.headlineSm,
+                        color = TextPrimary
                     )
                 },
                 navigationIcon = {
@@ -166,8 +165,8 @@ fun DeliveryDetailScreen(
             ) {
                 Text(
                     text = "Loading delivery details...",
-                    fontSize = 14.sp,
-                    color = Slate500
+                    style = SmartMateType.bodyMd,
+                    color = TextSecondary
                 )
             }
         } else if (delivery == null) {
@@ -181,7 +180,7 @@ fun DeliveryDetailScreen(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = fetchError ?: "Delivery not found",
-                        fontSize = 14.sp,
+                        style = SmartMateType.bodyMd,
                         color = StatusRed
                     )
                     Spacer(modifier = Modifier.height(12.dp))
@@ -199,47 +198,44 @@ fun DeliveryDetailScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
                     .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                    .padding(Spacing.screen),
+                verticalArrangement = Arrangement.spacedBy(Spacing.lg)
             ) {
                 if (!actionError.isNullOrBlank()) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(4.dp))
+                            .clip(RoundedCornerShape(Radius.xs))
                             .background(if (actionError!!.contains("Not available", ignoreCase = true)) StatusAmberBg else StatusRedBg)
-                            .border(1.dp, if (actionError!!.contains("Not available", ignoreCase = true)) StatusAmberBorder else StatusRedBorder, RoundedCornerShape(4.dp))
-                            .padding(10.dp)
+                            .border(1.dp, if (actionError!!.contains("Not available", ignoreCase = true)) StatusAmberBorder else StatusRedBorder, RoundedCornerShape(Radius.xs))
+                            .padding(Spacing.md)
                     ) {
                         Text(
                             text = actionError!!,
                             color = if (actionError!!.contains("Not available", ignoreCase = true)) StatusAmber else StatusRed,
-                            fontSize = 12.sp,
-                            fontFamily = FontFamily.Monospace
+                            style = SmartMateType.monoSm
                         )
                     }
                 }
 
                 // Vertical Stepper
                 Card(
-                    shape = RoundedCornerShape(6.dp),
+                    shape = RoundedCornerShape(Radius.md),
                     colors = CardDefaults.cardColors(containerColor = PureWhite),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, BorderHairline, RoundedCornerShape(6.dp))
+                        .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp)
+                            .padding(Spacing.lg)
                     ) {
                         Text(
                             text = "DELIVERY PROGRESS",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.Monospace,
-                            color = Slate500,
-                            modifier = Modifier.padding(bottom = 14.dp)
+                            style = SmartMateType.labelMono,
+                            color = TextSecondary,
+                            modifier = Modifier.padding(bottom = Spacing.md)
                         )
 
                         val currentStatus = d.status.uppercase()
@@ -257,14 +253,23 @@ fun DeliveryDetailScreen(
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(24.dp)
+                                        .size(20.dp)
                                         .clip(CircleShape)
                                         .background(
                                             when {
+                                                isCompleted -> StatusGreenBg
+                                                isCurrent -> ActionBlue
+                                                else -> PureWhite
+                                            }
+                                        )
+                                        .border(
+                                            1.dp,
+                                            when {
                                                 isCompleted -> StatusGreen
                                                 isCurrent -> ActionBlue
-                                                else -> Slate200
-                                            }
+                                                else -> OutlineStrong
+                                            },
+                                            CircleShape
                                         ),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -272,28 +277,25 @@ fun DeliveryDetailScreen(
                                         Icon(
                                             imageVector = Icons.Default.Check,
                                             contentDescription = null,
-                                            tint = PureWhite,
-                                            modifier = Modifier.size(14.dp)
+                                            tint = StatusGreen,
+                                            modifier = Modifier.size(12.dp)
                                         )
-                                    } else {
-                                        Text(
-                                            text = "${index + 1}",
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (isCurrent) PureWhite else Slate500
+                                    } else if (isCurrent) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(6.dp)
+                                                .background(PureWhite, CircleShape)
                                         )
                                     }
                                 }
 
-                                Spacer(modifier = Modifier.width(12.dp))
+                                Spacer(modifier = Modifier.width(Spacing.md))
 
                                 Column {
                                     Text(
                                         text = stepName.replace("_", " "),
-                                        fontSize = 13.sp,
-                                        fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isCurrent) Slate900 else if (isCompleted) Slate800 else Slate400,
-                                        fontFamily = FontFamily.Monospace
+                                        style = if (isCurrent) SmartMateType.labelMd else SmartMateType.bodySm,
+                                        color = if (isCurrent) TextPrimary else TextSecondary
                                     )
                                 }
                             }
@@ -301,7 +303,7 @@ fun DeliveryDetailScreen(
                             if (index < steps.size - 1) {
                                 Box(
                                     modifier = Modifier
-                                        .padding(start = 11.dp)
+                                        .padding(start = 9.dp)
                                         .width(2.dp)
                                         .height(16.dp)
                                         .background(if (isCompleted) StatusGreen else BorderHairline)
@@ -314,18 +316,17 @@ fun DeliveryDetailScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(StatusRedBg, RoundedCornerShape(4.dp))
-                                    .padding(8.dp)
+                                    .background(StatusRedBg, RoundedCornerShape(Radius.xs))
+                                    .padding(Spacing.sm)
                             ) {
                                 Text(
                                     text = "Delivery workflow stopped",
-                                    fontSize = 12.sp,
-                                    color = StatusRed,
-                                    fontWeight = FontWeight.SemiBold
+                                    style = SmartMateType.labelMd,
+                                    color = StatusRed
                                 )
                                 Text(
                                     text = "This backend delivery state does not confirm a physical emergency stop.",
-                                    fontSize = 11.sp,
+                                    style = SmartMateType.bodySm,
                                     color = StatusRed
                                 )
                             }
@@ -333,42 +334,39 @@ fun DeliveryDetailScreen(
                         if (lifecycleCompleted) {
                             Text(
                                     text = "Delivery reached its destination. Any physical repositioning is handled by an operator.",
-                                fontSize = 11.sp,
-                                color = StatusGreen,
-                                fontWeight = FontWeight.SemiBold
+                                style = SmartMateType.labelMd,
+                                color = StatusGreen
                             )
                         } else if (currentStatus == "IDLE" && !isEmergency) {
-                            Text("Delivery not started", fontSize = 11.sp, color = Slate500)
+                            Text("Delivery not started", style = SmartMateType.bodySm, color = TextSecondary)
                         }
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(Spacing.sm))
                         Text(
                             text = "Progress is reported by the backend. A successful request does not confirm physical robot movement.",
-                            fontSize = 11.sp,
-                            color = Slate500
+                            style = SmartMateType.bodySm,
+                            color = TextSecondary
                         )
                     }
                 }
 
                 // Delivery Actions (dispatch, confirm-pickup, cancel)
                 Card(
-                    shape = RoundedCornerShape(6.dp),
+                    shape = RoundedCornerShape(Radius.md),
                     colors = CardDefaults.cardColors(containerColor = PureWhite),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, BorderHairline, RoundedCornerShape(6.dp))
+                        .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                            .padding(Spacing.lg),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.sm)
                     ) {
                         Text(
                             text = "DELIVERY ACTIONS",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.Monospace,
-                            color = Slate500
+                            style = SmartMateType.labelMono,
+                            color = TextSecondary
                         )
 
                         val availableActions = DeliveryAction.values().filter {
@@ -376,7 +374,7 @@ fun DeliveryDetailScreen(
                         }
                         if (availableActions.isEmpty()) Text(
                             if (isDeliveryLifecycleComplete(d)) "This delivery is complete." else "No action is available at this stage. Progress updates automatically.",
-                            style = MaterialTheme.typography.bodyMedium, color = Slate600
+                            style = SmartMateType.bodySm, color = TextSecondary
                         )
 
                         // One primary action per step. Everything else stays
@@ -415,12 +413,12 @@ fun DeliveryDetailScreen(
                                             DeliveryAction.CANCEL -> "cancel_delivery_button"
                                         }
                                     ),
-                                    shape = RoundedCornerShape(6.dp),
+                                    shape = RoundedCornerShape(Radius.sm),
                                     colors = ButtonDefaults.buttonColors(containerColor = ActionBlue)
                                 ) {
                                     Column(modifier = Modifier.padding(vertical = 2.dp)) {
-                                        Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                                        Text(hint, fontSize = 11.sp, color = Slate600)
+                                        Text(label, style = SmartMateType.labelLg)
+                                        Text(hint, style = SmartMateType.bodySm, color = PureWhite.copy(alpha = 0.85f))
                                     }
                                 }
                             } else {
@@ -435,38 +433,36 @@ fun DeliveryDetailScreen(
                                             DeliveryAction.CANCEL -> "cancel_delivery_button"
                                         }
                                     ),
-                                    shape = RoundedCornerShape(6.dp)
-                                ) { Text(label, fontSize = 13.sp) }
+                                    shape = RoundedCornerShape(Radius.sm)
+                                ) { Text(label, style = SmartMateType.labelLg) }
                             }
                         }
                         if (isExecutingAction) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                        fetchError?.let { Text("Updates unavailable: $it. Retrying automatically.", color = StatusRed, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+                        fetchError?.let { Text("Updates unavailable: $it. Retrying automatically.", style = SmartMateType.bodySm, color = StatusRed, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
 
                     }
                 }
 
                 // Delivery Details
                 Card(
-                    shape = RoundedCornerShape(6.dp),
+                    shape = RoundedCornerShape(Radius.md),
                     colors = CardDefaults.cardColors(containerColor = PureWhite),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, BorderHairline, RoundedCornerShape(6.dp))
+                        .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                                .padding(horizontal = Spacing.screen, vertical = Spacing.md),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
                                 text = "DELIVERY METADATA",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = FontFamily.Monospace,
-                                color = Slate500
+                                style = SmartMateType.labelMono,
+                                color = TextSecondary
                             )
                             StatusBadge(status = if (isDeliveryLifecycleComplete(d)) "COMPLETED" else d.status)
                         }
@@ -519,23 +515,19 @@ fun DeliveryDetailScreen(
                         } else {
                             Text(
                                 text = "DELIVERY HISTORY",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = FontFamily.Monospace,
-                                color = Slate500,
-                                modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp)
+                                style = SmartMateType.labelMono,
+                                color = TextSecondary,
+                                modifier = Modifier.padding(start = Spacing.screen, top = Spacing.md, end = Spacing.screen)
                             )
                             d.history.forEach { transition ->
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                                        .padding(horizontal = Spacing.screen, vertical = 6.dp)
                                 ) {
                                     Text(
                                         text = "${transition.from ?: "?"} → ${transition.to ?: "?"}",
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontFamily = FontFamily.Monospace,
+                                        style = SmartMateType.labelMd,
                                         color = Slate800
                                     )
                                     val details = listOfNotNull(
@@ -544,7 +536,7 @@ fun DeliveryDetailScreen(
                                         transition.reason
                                     )
                                     if (details.isNotEmpty()) {
-                                        Text(details.joinToString(" · "), fontSize = 11.sp, color = Slate500)
+                                        Text(details.joinToString(" · "), style = SmartMateType.bodySm, color = TextSecondary)
                                     }
                                 }
                             }
