@@ -57,6 +57,7 @@ import com.example.robotoperator.data.model.RobotConnectionRequest
 import com.example.robotoperator.data.model.SpeedRequest
 import com.example.robotoperator.data.prefs.ServerSettingsStore
 import com.example.robotoperator.data.robot.RoverLinkState
+import com.example.robotoperator.data.robot.RoverPanelsController
 import com.example.robotoperator.data.robot.RoverScene
 import com.example.robotoperator.data.robot.RoverTwinController
 import com.example.robotoperator.state.RobotStateHolder
@@ -79,8 +80,9 @@ import kotlinx.coroutines.launch
  * drive pad.
  *
  * The scene is fed by the rover's own report, read straight from the phone.
- * Every command goes through the backend, so the rover can only be moved
- * through a path that is written to the audit log.
+ * Manual drive and emergency stop go through the backend, so they are written
+ * to the audit log. The route controls, receiver code, camera and event log
+ * below talk to the rover directly (see [RoverControlPanels]).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -106,6 +108,12 @@ fun RoverConsoleScreen(
     val twinState by twinController.state.collectAsState()
     LaunchedEffect(Unit) { twinController.start() }
     DisposableEffect(Unit) { onDispose { twinController.stop() } }
+
+    val panelsController = remember(settingsStore) { RoverPanelsController(settingsStore, scope) }
+    val panelsState by panelsController.state.collectAsState()
+    LaunchedEffect(Unit) { panelsController.start() }
+    DisposableEffect(Unit) { onDispose { panelsController.stop() } }
+
     LaunchedEffect(robotStatus, roverTelemetry, currentPose) {
         twinController.updateRelay(RoverScene.fromRelay(roverTelemetry, currentPose, robotStatus))
     }
@@ -407,6 +415,13 @@ fun RoverConsoleScreen(
                 text = "A stop request is sent to the rover. It does not confirm the motors stopped.",
                 fontSize = 11.sp,
                 color = StatusAmber
+            )
+
+            // Routes, receiver code, camera and event log - straight from the rover.
+            RoverControlPanels(
+                state = panelsState,
+                controller = panelsController,
+                settingsStore = settingsStore
             )
         }
     }

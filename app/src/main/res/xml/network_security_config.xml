@@ -9,6 +9,9 @@
         <domain includeSubdomains="false">localhost</domain>
         <domain includeSubdomains="false">127.0.0.1</domain>
         <domain includeSubdomains="false">10.0.2.2</domain>
+        <!-- The rover's own SMART-MATE access point. The ESP32 only speaks plain HTTP, so the
+             phone's direct reads and the route/receiver-code/camera/log screens need this. -->
+        <domain includeSubdomains="false">192.168.4.1</domain>
     </domain-config>
     <debug-overrides>
         <trust-anchors>
