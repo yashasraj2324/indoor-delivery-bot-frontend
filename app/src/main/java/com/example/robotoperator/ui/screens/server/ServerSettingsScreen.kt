@@ -68,7 +68,7 @@ fun ServerSettingsScreen(
                         text = "Server Settings",
                         fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Slate900
+                        color = TextPrimary
                     )
                 },
                 navigationIcon = {
@@ -102,11 +102,11 @@ fun ServerSettingsScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Card(
-                shape = RoundedCornerShape(6.dp),
+                shape = RoundedCornerShape(Radius.md),
                 colors = CardDefaults.cardColors(containerColor = PureWhite),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(1.dp, BorderHairline, RoundedCornerShape(6.dp))
+                    .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
             ) {
                 Column(
                     modifier = Modifier
@@ -118,13 +118,13 @@ fun ServerSettingsScreen(
                         text = "Backend Environment",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Medium,
-                        color = Slate900
+                        color = TextPrimary
                     )
 
                     Text(
                         text = "No environment is used until you select it and save an endpoint. Production is never selected automatically.",
                         fontSize = 12.sp,
-                        color = Slate500,
+                        color = TextSecondary,
                         lineHeight = 16.sp
                     )
 
@@ -152,7 +152,7 @@ fun ServerSettingsScreen(
                                 BackendEnvironment.PRODUCTION -> "Production endpoints must use HTTPS. Saving this selection enables production access."
                             },
                             fontSize = 12.sp,
-                            color = Slate500,
+                            color = TextSecondary,
                             lineHeight = 16.sp
                         )
                     }
@@ -177,7 +177,7 @@ fun ServerSettingsScreen(
                             keyboardType = KeyboardType.Uri,
                             imeAction = ImeAction.Done
                         ),
-                        shape = RoundedCornerShape(6.dp),
+                        shape = RoundedCornerShape(Radius.md),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("server_url_input")
@@ -188,8 +188,8 @@ fun ServerSettingsScreen(
                         text = "QUICK PICKS",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace,
-                        color = Slate500
+                        fontFamily = SourceCodeProFamily,
+                        color = TextSecondary
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(
@@ -210,7 +210,7 @@ fun ServerSettingsScreen(
                     Text(
                         text = "USB: run `adb reverse tcp:8021 tcp:8021`. SMART-MATE Wi-Fi: use HTTPS and a laptop certificate trusted by this phone; reserve 192.168.4.2 for the laptop or enter its actual address and matching certificate.",
                         fontSize = 11.sp,
-                        color = Slate500,
+                        color = TextSecondary,
                         lineHeight = 15.sp
                     )
 
@@ -253,7 +253,7 @@ fun ServerSettingsScreen(
                             }
                         },
                         enabled = allowEndpointChanges && normalizedEndpoint != null && !isTesting,
-                        shape = RoundedCornerShape(6.dp),
+                        shape = RoundedCornerShape(Radius.md),
                         modifier = Modifier
                             .fillMaxWidth()
                             .defaultMinSize(minHeight = 48.dp)
@@ -276,12 +276,12 @@ fun ServerSettingsScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(4.dp))
+                                .clip(RoundedCornerShape(Radius.xs))
                                 .background(if (success) StatusGreenBg else StatusRedBg)
                                 .border(
                                     1.dp,
                                     if (success) StatusGreenBorder else StatusRedBorder,
-                                    RoundedCornerShape(4.dp)
+                                    RoundedCornerShape(Radius.xs)
                                 )
                                 .padding(10.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -297,7 +297,7 @@ fun ServerSettingsScreen(
                                 text = msg,
                                 color = if (success) StatusGreen else StatusRed,
                                 fontSize = 12.sp,
-                                fontFamily = FontFamily.Monospace
+                                fontFamily = SourceCodeProFamily
                             )
                         }
                     }
@@ -311,7 +311,7 @@ fun ServerSettingsScreen(
                     onSaved()
                 },
                 enabled = allowEndpointChanges && normalizedEndpoint != null,
-                shape = RoundedCornerShape(6.dp),
+                shape = RoundedCornerShape(Radius.md),
                 colors = ButtonDefaults.buttonColors(containerColor = ActionBlue),
                 modifier = Modifier
                     .fillMaxWidth()

@@ -50,7 +50,7 @@ fun DemoScreen(apiClient: ApiClient, onNavigateBack: () -> Unit) {
     }) { padding ->
         Column(Modifier.padding(padding).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Live backend demonstration", style = MaterialTheme.typography.titleMedium)
-            Text(message, color = Slate600)
+            Text(message, color = TextSecondary)
             DemoRow("Backend", "Connected when this page loads")
             DemoRow("Robot", robot?.let { "${it.name.ifBlank { it.id.take(8) }} — ${it.status} / ${it.control_mode}" } ?: "Unavailable")
             DemoRow("Destinations", destinations.size.toString())
@@ -64,7 +64,7 @@ fun DemoScreen(apiClient: ApiClient, onNavigateBack: () -> Unit) {
 @Composable
 private fun DemoRow(label: String, value: String) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, color = Slate600)
-        Text(value, color = Slate900)
+        Text(label, color = TextSecondary)
+        Text(value, color = TextPrimary)
     }
 }

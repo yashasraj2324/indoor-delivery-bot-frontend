@@ -187,7 +187,7 @@ fun EventsScreen(
                 ) {
                     Text(
                         text = if (events.isEmpty()) "No system events logged" else "No events matching '$selectedSeverityFilter'",
-                        color = Slate500,
+                        color = TextSecondary,
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
@@ -224,8 +224,8 @@ private fun EventItemCard(event: SystemEvent) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .background(PureWhite, RoundedCornerShape(6.dp))
-            .border(1.dp, borderColor, RoundedCornerShape(6.dp))
+            .background(PureWhite, RoundedCornerShape(Radius.md))
+            .border(1.dp, borderColor, RoundedCornerShape(Radius.md))
             .padding(12.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -238,8 +238,8 @@ private fun EventItemCard(event: SystemEvent) {
                 Text(
                     text = event.created_at?.replace("T", " ")?.take(19) ?: "Unknown time",
                     style = MaterialTheme.typography.labelSmall,
-                    fontFamily = FontFamily.Monospace,
-                    color = Slate500
+                    fontFamily = SourceCodeProFamily,
+                    color = TextSecondary
                 )
             }
 
@@ -247,14 +247,14 @@ private fun EventItemCard(event: SystemEvent) {
                 text = event.type.ifBlank { "System Event" },
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
-                color = Slate900
+                color = TextPrimary
             )
 
             if (event.payload_json.isNotEmpty()) {
                 Text(
                     text = JSONObject(event.payload_json).toString(2),
                     style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = SourceCodeProFamily,
                     color = Slate700
                 )
             }
@@ -263,8 +263,8 @@ private fun EventItemCard(event: SystemEvent) {
                 Text(
                     text = "Robot: ${event.robot_id}",
                     style = MaterialTheme.typography.labelSmall,
-                    fontFamily = FontFamily.Monospace,
-                    color = Slate600
+                    fontFamily = SourceCodeProFamily,
+                    color = TextSecondary
                 )
             }
         }

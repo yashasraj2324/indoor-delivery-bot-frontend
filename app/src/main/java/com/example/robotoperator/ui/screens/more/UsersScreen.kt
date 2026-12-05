@@ -154,7 +154,7 @@ fun UsersScreen(
                 },
                 containerColor = ActionBlue,
                 contentColor = PureWhite,
-                shape = RoundedCornerShape(6.dp),
+                shape = RoundedCornerShape(Radius.md),
                 modifier = Modifier.testTag("add_user_fab")
             ) {
                 Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -177,16 +177,16 @@ fun UsersScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(16.dp)
-                        .clip(RoundedCornerShape(4.dp))
+                        .clip(RoundedCornerShape(Radius.xs))
                         .background(StatusRedBg)
-                        .border(1.dp, StatusRedBorder, RoundedCornerShape(4.dp))
+                        .border(1.dp, StatusRedBorder, RoundedCornerShape(Radius.xs))
                         .padding(10.dp)
                 ) {
                     Text(
                         text = errorMessage!!,
                         color = StatusRed,
                         fontSize = 12.sp,
-                        fontFamily = FontFamily.Monospace
+                        fontFamily = SourceCodeProFamily
                     )
                 }
             }
@@ -196,7 +196,7 @@ fun UsersScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
                     .testTag("robot_inventory_card"),
-                shape = RoundedCornerShape(6.dp),
+                shape = RoundedCornerShape(Radius.md),
                 colors = CardDefaults.cardColors(containerColor = PureWhite)
             ) {
                 Column(
@@ -210,21 +210,21 @@ fun UsersScreen(
                         "ROBOT INVENTORY",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace,
-                        color = Slate500
+                        fontFamily = SourceCodeProFamily,
+                        color = TextSecondary
                     )
                     Text(
                         "Provisioned robot records. Current connection and telemetry are shown on Dashboard.",
                         fontSize = 11.sp,
-                        color = Slate500
+                        color = TextSecondary
                     )
                     if (robots.isEmpty()) {
-                        Text("No robots provisioned yet.", fontSize = 13.sp, color = Slate600)
+                        Text("No robots provisioned yet.", fontSize = 13.sp, color = TextSecondary)
                     } else {
                         robots.forEach { robot ->
                             Column(modifier = Modifier.padding(top = 4.dp)) {
-                                Text(robot.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Slate900)
-                                Text("ID: " + robot.id, fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = Slate600)
+                                Text(robot.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                                Text("ID: " + robot.id, fontSize = 11.sp, fontFamily = SourceCodeProFamily, color = TextSecondary)
                             }
                         }
                     }
@@ -251,7 +251,7 @@ fun UsersScreen(
                     ) {
                         Text(
                             text = "No users found or error loading accounts",
-                            color = Slate500,
+                            color = TextSecondary,
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Button(
@@ -272,11 +272,11 @@ fun UsersScreen(
                 ) {
                     items(users, key = { it.id }) { user ->
                         Card(
-                            shape = RoundedCornerShape(6.dp),
+                            shape = RoundedCornerShape(Radius.md),
                             colors = CardDefaults.cardColors(containerColor = PureWhite),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .border(1.dp, BorderHairline, RoundedCornerShape(6.dp))
+                                .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
                                 .clickable { selectedUser = user }
                                 .testTag("user_item_${user.id}")
                         ) {
@@ -310,7 +310,7 @@ fun UsersScreen(
                                             text = user.name,
                                             fontWeight = FontWeight.SemiBold,
                                             fontSize = 15.sp,
-                                            color = Slate900
+                                            color = TextPrimary
                                         )
                                         StatusBadge(status = user.role)
                                         if (!user.is_active) {
@@ -319,7 +319,7 @@ fun UsersScreen(
                                     }
                                     Text(
                                         text = user.email,
-                                        color = Slate600,
+                                        color = TextSecondary,
                                         fontSize = 13.sp
                                     )
                                 }
@@ -596,12 +596,12 @@ fun UserDetailDialog(
                             text = user.name,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Slate900
+                            color = TextPrimary
                         )
                         Text(
                             text = user.email,
                             fontSize = 13.sp,
-                            color = Slate500
+                            color = TextSecondary
                         )
                     }
                     IconButton(onClick = onDismiss) {
@@ -613,16 +613,16 @@ fun UserDetailDialog(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(4.dp))
+                            .clip(RoundedCornerShape(Radius.xs))
                             .background(StatusRedBg)
-                            .border(1.dp, StatusRedBorder, RoundedCornerShape(4.dp))
+                            .border(1.dp, StatusRedBorder, RoundedCornerShape(Radius.xs))
                             .padding(8.dp)
                     ) {
                         Text(
                             text = detailError!!,
                             color = StatusRed,
                             fontSize = 11.sp,
-                            fontFamily = FontFamily.Monospace
+                            fontFamily = SourceCodeProFamily
                         )
                     }
                 }
@@ -634,8 +634,8 @@ fun UserDetailDialog(
                     text = "ACCOUNT STATUS & ROLE",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace,
-                    color = Slate500
+                    fontFamily = SourceCodeProFamily,
+                    color = TextSecondary
                 )
 
                 Row(
@@ -666,7 +666,7 @@ fun UserDetailDialog(
                             }
                         },
                         enabled = !isOperating,
-                        shape = RoundedCornerShape(4.dp),
+                        shape = RoundedCornerShape(Radius.xs),
                         colors = ButtonDefaults.buttonColors(containerColor = Slate100, contentColor = Slate900),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                     ) {
@@ -705,7 +705,7 @@ fun UserDetailDialog(
                             }
                         },
                         enabled = !isOperating,
-                        shape = RoundedCornerShape(4.dp),
+                        shape = RoundedCornerShape(Radius.xs),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                     ) {
                         Text(if (user.is_active) "Deactivate" else "Activate", fontSize = 12.sp)
@@ -719,8 +719,8 @@ fun UserDetailDialog(
                     text = "GRANTED ROBOT ACCESS",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace,
-                    color = Slate500
+                    fontFamily = SourceCodeProFamily,
+                    color = TextSecondary
                 )
 
                 if (isLoadingRobots) {
@@ -731,7 +731,7 @@ fun UserDetailDialog(
                     Text(
                         text = "No robots currently granted to this user. User cannot dispatch deliveries.",
                         fontSize = 12.sp,
-                        color = Slate500
+                        color = TextSecondary
                     )
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -739,7 +739,7 @@ fun UserDetailDialog(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(4.dp))
+                                    .clip(RoundedCornerShape(Radius.xs))
                                     .background(Slate100)
                                     .padding(8.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -750,13 +750,13 @@ fun UserDetailDialog(
                                         text = "Robot ${robot.robot_id.take(8)}",
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = Slate900
+                                        color = TextPrimary
                                     )
                                     Text(
                                         text = "ID: ${robot.robot_id} · granted ${robot.granted_at.take(10)}",
                                         fontSize = 11.sp,
-                                        fontFamily = FontFamily.Monospace,
-                                        color = Slate600
+                                        fontFamily = SourceCodeProFamily,
+                                        color = TextSecondary
                                     )
                                 }
                                 TextButton(
@@ -801,7 +801,7 @@ fun UserDetailDialog(
                         placeholder = { Text("Robot ID") },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(4.dp)
+                        shape = RoundedCornerShape(Radius.xs)
                     )
                     Button(
                         onClick = {
@@ -825,7 +825,7 @@ fun UserDetailDialog(
                             }
                         },
                         enabled = robotIdToGrant.isNotBlank() && !isOperating,
-                        shape = RoundedCornerShape(4.dp),
+                        shape = RoundedCornerShape(Radius.xs),
                         colors = ButtonDefaults.buttonColors(containerColor = ActionBlue)
                     ) {
                         Text("Grant")
@@ -842,7 +842,7 @@ fun UserDetailDialog(
                     OutlinedButton(
                         onClick = { confirmDeactivate = true },
                         enabled = !isOperating,
-                        shape = RoundedCornerShape(4.dp),
+                        shape = RoundedCornerShape(Radius.xs),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = StatusRed),
                         border = androidx.compose.foundation.BorderStroke(1.dp, StatusRedBorder)
                     ) {

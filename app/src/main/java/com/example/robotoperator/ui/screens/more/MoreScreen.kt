@@ -77,8 +77,8 @@ fun MoreScreen(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(PureWhite, RoundedCornerShape(6.dp))
-                .border(1.dp, BorderHairline, RoundedCornerShape(6.dp))
+                .background(PureWhite, RoundedCornerShape(Radius.md))
+                .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
                 .padding(16.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -108,12 +108,12 @@ fun MoreScreen(
                             text = currentUser?.name ?: "Operator",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = Slate900
+                            color = TextPrimary
                         )
                         Text(
                             text = currentUser?.email ?: "operator@local",
                             style = MaterialTheme.typography.bodySmall,
-                            color = Slate600
+                            color = TextSecondary
                         )
                     }
 
@@ -126,7 +126,7 @@ fun MoreScreen(
                         text = if (grantedRobots.isEmpty()) "Granted Robots: None (Ask an admin to grant access)" else "Granted Robots (${grantedRobots.size}): ${grantedRobots.joinToString { it.name.ifBlank { it.id.take(6) } }}",
                         fontSize = 11.sp,
                         color = if (grantedRobots.isEmpty()) StatusAmber else Slate600,
-                        fontFamily = FontFamily.Monospace
+                        fontFamily = SourceCodeProFamily
                     )
                 }
             }
@@ -136,8 +136,8 @@ fun MoreScreen(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(PureWhite, RoundedCornerShape(6.dp))
-                .border(1.dp, BorderHairline, RoundedCornerShape(6.dp))
+                .background(PureWhite, RoundedCornerShape(Radius.md))
+                .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
                 .clickable { onNavigateToServerSettings() }
                 .padding(14.dp)
         ) {
@@ -149,19 +149,19 @@ fun MoreScreen(
                 Icon(
                     imageVector = Icons.Default.Dns,
                     contentDescription = null,
-                    tint = Slate600
+                    tint = TextSecondary
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Configured server",
                         style = MaterialTheme.typography.labelSmall,
-                        color = Slate500
+                        color = TextSecondary
                     )
                     Text(
                         text = settingsStore.serverUrl,
                         style = MaterialTheme.typography.bodyMedium,
-                        fontFamily = FontFamily.Monospace,
-                        color = Slate900
+                        fontFamily = SourceCodeProFamily,
+                        color = TextPrimary
                     )
                 }
                 Icon(
@@ -178,15 +178,15 @@ fun MoreScreen(
             text = if (isAdmin) "SYSTEM & ADMINISTRATION" else "PREFERENCES",
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
-            color = Slate500,
+            color = TextSecondary,
             modifier = Modifier.padding(start = 4.dp, top = 4.dp)
         )
 
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(PureWhite, RoundedCornerShape(6.dp))
-                .border(1.dp, BorderHairline, RoundedCornerShape(6.dp))
+                .background(PureWhite, RoundedCornerShape(Radius.md))
+                .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
         ) {
             Column {
                 if (isAdmin) {
@@ -233,7 +233,7 @@ fun MoreScreen(
             text = "SESSION",
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
-            color = Slate500,
+            color = TextSecondary,
             modifier = Modifier.padding(start = 4.dp, top = 4.dp)
         )
 
@@ -247,7 +247,7 @@ fun MoreScreen(
                 containerColor = PureWhite,
                 contentColor = StatusRed
             ),
-            shape = RoundedCornerShape(6.dp),
+            shape = RoundedCornerShape(Radius.md),
             border = androidx.compose.foundation.BorderStroke(1.dp, StatusRedBorder)
         ) {
             Icon(
@@ -283,7 +283,7 @@ fun MoreScreen(
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = StatusRed),
-                    shape = RoundedCornerShape(6.dp)
+                    shape = RoundedCornerShape(Radius.md)
                 ) {
                     Text("Sign Out")
                 }
@@ -291,7 +291,7 @@ fun MoreScreen(
             dismissButton = {
                 OutlinedButton(
                     onClick = { showLogoutDialog = false },
-                    shape = RoundedCornerShape(6.dp)
+                    shape = RoundedCornerShape(Radius.md)
                 ) {
                     Text("Cancel")
                 }
@@ -322,19 +322,19 @@ private fun MoreMenuItem(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = Slate600
+            tint = TextSecondary
         )
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
-                color = Slate900
+                color = TextPrimary
             )
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = Slate500
+                color = TextSecondary
             )
         }
         Icon(

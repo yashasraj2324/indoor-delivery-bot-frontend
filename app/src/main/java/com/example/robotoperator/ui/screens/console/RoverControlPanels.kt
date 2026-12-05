@@ -1,5 +1,9 @@
 package com.example.robotoperator.ui.screens.console
 
+import com.example.ui.theme.Radius
+import com.example.ui.theme.TextSecondary
+import com.example.ui.theme.SourceCodeProFamily
+
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -121,7 +125,7 @@ fun RoverControlPanels(
                 text = "These controls talk to the rover directly, so the phone must be on the SMART-MATE Wi-Fi. " +
                     "They are not in the backend audit log. Manual drive and emergency stop above still go through the backend.",
                 fontSize = 11.sp,
-                color = Slate500
+                color = TextSecondary
             )
             if (settingsStore.roverIp != ServerSettingsStore.DEFAULT_ROVER_IP) {
                 Text(
@@ -138,7 +142,7 @@ fun RoverControlPanels(
                     else -> "Rover reachable · state ${status?.state ?: "?"}"
                 },
                 fontSize = 12.sp,
-                fontFamily = FontFamily.Monospace,
+                fontFamily = SourceCodeProFamily,
                 color = if (state.reachable) StatusGreen else StatusRed,
                 modifier = Modifier.testTag("rover_direct_state")
             )
@@ -146,7 +150,7 @@ fun RoverControlPanels(
                 Text(
                     it,
                     fontSize = 12.sp,
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = SourceCodeProFamily,
                     color = if (messageIsError) StatusRed else StatusGreen,
                     modifier = Modifier.testTag("rover_direct_message")
                 )
@@ -225,7 +229,7 @@ private fun RoutesCard(
                 text = if (markersPassed.isEmpty()) "No marker passed yet. Each marker the camera reads becomes a stop."
                 else "Stops so far: " + markersPassed.joinToString(" > ") { "ROOM $it" },
                 fontSize = 12.sp,
-                fontFamily = FontFamily.Monospace,
+                fontFamily = SourceCodeProFamily,
                 color = Slate700,
                 modifier = Modifier.testTag("recording_stops")
             )
@@ -233,7 +237,7 @@ private fun RoutesCard(
         Button(
             onClick = { onCommand("record", null, emptyList()) },
             enabled = enabled && c.record,
-            shape = RoundedCornerShape(6.dp),
+            shape = RoundedCornerShape(Radius.md),
             colors = ButtonDefaults.buttonColors(containerColor = StatusRed),
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("route_record")
         ) { Text("Record a new route") }
@@ -249,7 +253,7 @@ private fun RoutesCard(
             Button(
                 onClick = onSave,
                 enabled = enabled && c.save,
-                shape = RoundedCornerShape(6.dp),
+                shape = RoundedCornerShape(Radius.md),
                 modifier = Modifier.testTag("route_save")
             ) { Text("Save") }
         }
@@ -257,7 +261,7 @@ private fun RoutesCard(
         Text(
             text = if (selected != null) "Selected route: $selected" else "No route selected.",
             fontSize = 12.sp,
-            color = Slate500
+            color = TextSecondary
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             CommandButton("Replay", "route_replay", enabled && c.replay, Modifier.weight(1f)) { onCommand("replay", selected, emptyList()) }
@@ -273,24 +277,24 @@ private fun RoutesCard(
             text = "SAVED ROUTES  ${status.dests.size}/${RoverActions.MAX_SLOTS}",
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.Monospace,
-            color = Slate500
+            fontFamily = SourceCodeProFamily,
+            color = TextSecondary
         )
         if (status.dests.isEmpty()) {
-            Text("No saved routes. Record one, drive to the destination, then Save.", fontSize = 12.sp, color = Slate500)
+            Text("No saved routes. Record one, drive to the destination, then Save.", fontSize = 12.sp, color = TextSecondary)
         }
         status.dests.forEach { r ->
             val isSelected = r.i == status.dest
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(if (isSelected) 2.dp else 1.dp, if (isSelected) ActionBlue else BorderHairline, RoundedCornerShape(6.dp))
+                    .border(if (isSelected) 2.dp else 1.dp, if (isSelected) ActionBlue else BorderHairline, RoundedCornerShape(Radius.md))
                     .padding(10.dp)
                     .testTag("route_row_${r.i}"),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text((if (isSelected) "▶ " else "") + r.n, fontWeight = FontWeight.SemiBold, color = Slate800)
-                Text("${r.c} steps · ${r.q} QR checkpoints · delivered ${r.d}x", fontSize = 11.sp, color = Slate500)
+                Text("${r.c} steps · ${r.q} QR checkpoints · delivered ${r.d}x", fontSize = 11.sp, color = TextSecondary)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     CommandButton("Select", "route_select_${r.i}", enabled && c.editRoutes, Modifier.weight(1f)) {
                         onCommand("select", r.n, listOf("i" to r.i.toString()))
@@ -317,7 +321,7 @@ private fun CommandButton(
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
-        shape = RoundedCornerShape(6.dp),
+        shape = RoundedCornerShape(Radius.md),
         modifier = modifier.heightIn(min = 44.dp).testTag(tag)
     ) { Text(label, fontSize = 12.sp, color = if (danger && enabled) StatusRed else Color.Unspecified) }
 }
@@ -330,7 +334,7 @@ private fun ReceiverCodeCard(status: RoverFirmwareStatus) {
         when {
             status.managed -> Text(
                 "Cloud-managed: the code is shown only to the assigned recipient, not on this console.",
-                fontSize = 12.sp, color = Slate500
+                fontSize = 12.sp, color = TextSecondary
             )
             d.active && d.verified -> Text("Delivery confirmed by the receiver.", fontSize = 13.sp, color = StatusGreen)
             d.active && d.otp.isNotBlank() -> {
@@ -338,7 +342,7 @@ private fun ReceiverCodeCard(status: RoverFirmwareStatus) {
                     text = d.otp,
                     fontSize = 36.sp,
                     fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = SourceCodeProFamily,
                     color = StatusAmber,
                     modifier = Modifier.testTag("receiver_otp")
                 )
@@ -346,13 +350,13 @@ private fun ReceiverCodeCard(status: RoverFirmwareStatus) {
                     text = "valid ${d.left}s · ${d.tries}/${d.max} wrong tries used" +
                         (if (d.ref.isNotBlank()) " · reference ${d.ref}" else ""),
                     fontSize = 11.sp,
-                    color = Slate500
+                    color = TextSecondary
                 )
-                Text("Give this code to the person receiving the parcel.", fontSize = 11.sp, color = Slate500)
+                Text("Give this code to the person receiving the parcel.", fontSize = 11.sp, color = TextSecondary)
             }
             else -> Text(
                 "No delivery is waiting for a receiver. The code appears here when the rover arrives.",
-                fontSize = 12.sp, color = Slate500
+                fontSize = 12.sp, color = TextSecondary
             )
         }
     }
@@ -375,14 +379,14 @@ private fun CameraCard(status: RoverFirmwareStatus, frame: ByteArray?, on: Boole
                     bitmap = bitmap,
                     contentDescription = "Rover phone camera",
                     contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxWidth().height(240.dp).clip(RoundedCornerShape(6.dp)).testTag("camera_image")
+                    modifier = Modifier.fillMaxWidth().height(240.dp).clip(RoundedCornerShape(Radius.md)).testTag("camera_image")
                 )
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     CircularProgressIndicator(modifier = Modifier.height(18.dp))
                     Text(
                         "No frame yet. Open the rover's /phonecam page on the mounted phone and tap START CAMERA.",
-                        fontSize = 12.sp, color = Slate500
+                        fontSize = 12.sp, color = TextSecondary
                     )
                 }
             }
@@ -390,8 +394,8 @@ private fun CameraCard(status: RoverFirmwareStatus, frame: ByteArray?, on: Boole
         Text(
             text = "mounted phone ${if (status.pcam) "sending" else "not sending"} · ESP32-CAM ${if (status.q.cam) "online" else "offline"}",
             fontSize = 11.sp,
-            fontFamily = FontFamily.Monospace,
-            color = Slate500
+            fontFamily = SourceCodeProFamily,
+            color = TextSecondary
         )
     }
 }
@@ -400,21 +404,21 @@ private fun CameraCard(status: RoverFirmwareStatus, frame: ByteArray?, on: Boole
 @Composable
 private fun EventLogCard(status: RoverFirmwareStatus) {
     PanelCard("EVENT LOG") {
-        if (status.log.isEmpty()) Text("No events yet.", fontSize = 12.sp, color = Slate500)
+        if (status.log.isEmpty()) Text("No events yet.", fontSize = 12.sp, color = TextSecondary)
         status.log.asReversed().take(30).forEach {
-            Text(it, fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = Slate800)
+            Text(it, fontSize = 11.sp, fontFamily = SourceCodeProFamily, color = Slate800)
         }
         if (status.hist.isNotEmpty()) {
             Text(
                 text = "DELIVERY HISTORY",
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
-                fontFamily = FontFamily.Monospace,
-                color = Slate500,
+                fontFamily = SourceCodeProFamily,
+                color = TextSecondary,
                 modifier = Modifier.padding(top = 6.dp)
             )
             status.hist.asReversed().forEach {
-                Text(it, fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = Slate800)
+                Text(it, fontSize = 11.sp, fontFamily = SourceCodeProFamily, color = Slate800)
             }
         }
     }
@@ -450,10 +454,10 @@ private fun RouteMapDialog(controller: RoverPanelsController, slot: Int, onClose
                         "${m.steps} steps, ends about ${m.end.getOrNull(0)?.toInt() ?: 0}, ${m.end.getOrNull(1)?.toInt() ?: 0} cm " +
                             "from the start (timed estimate, not measured).",
                         fontSize = 11.sp,
-                        color = Slate500
+                        color = TextSecondary
                     )
                     m.cps.forEach {
-                        Text("QR checkpoint: room ${it.room} at step ${it.step}", fontSize = 11.sp, color = Slate500)
+                        Text("QR checkpoint: room ${it.room} at step ${it.step}", fontSize = 11.sp, color = TextSecondary)
                     }
                 }
             }
@@ -496,9 +500,9 @@ private fun PanelCard(title: String, content: @Composable ColumnScope.() -> Unit
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(Radius.md))
             .background(PureWhite)
-            .border(1.dp, BorderHairline, RoundedCornerShape(6.dp))
+            .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -506,8 +510,8 @@ private fun PanelCard(title: String, content: @Composable ColumnScope.() -> Unit
             text = title,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.Monospace,
-            color = Slate500
+            fontFamily = SourceCodeProFamily,
+            color = TextSecondary
         )
         content()
     }

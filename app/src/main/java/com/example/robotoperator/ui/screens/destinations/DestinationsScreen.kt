@@ -130,7 +130,7 @@ fun DestinationsScreen(
                 },
                 containerColor = ActionBlue,
                 contentColor = PureWhite,
-                shape = RoundedCornerShape(6.dp),
+                shape = RoundedCornerShape(Radius.md),
                 modifier = Modifier.testTag("add_destination_fab")
             ) {
                 Row(
@@ -165,8 +165,8 @@ fun DestinationsScreen(
                     text = "Destinations",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace,
-                    color = Slate500
+                    fontFamily = SourceCodeProFamily,
+                    color = TextSecondary
                 )
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -205,7 +205,7 @@ fun DestinationsScreen(
                         selected = showOnlyHome,
                         onClick = { showOnlyHome = !showOnlyHome },
                         label = { Text("Home only", fontSize = 12.sp) },
-                        shape = RoundedCornerShape(4.dp),
+                        shape = RoundedCornerShape(Radius.xs),
                         modifier = Modifier.heightIn(min = 48.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -216,7 +216,7 @@ fun DestinationsScreen(
                         Icon(
                             imageVector = Icons.Default.Refresh,
                             contentDescription = "Refresh",
-                            tint = Slate600,
+                            tint = TextSecondary,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -227,16 +227,16 @@ fun DestinationsScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(4.dp))
+                        .clip(RoundedCornerShape(Radius.xs))
                         .background(StatusRedBg)
-                        .border(1.dp, StatusRedBorder, RoundedCornerShape(4.dp))
+                        .border(1.dp, StatusRedBorder, RoundedCornerShape(Radius.xs))
                         .padding(10.dp)
                 ) {
                     Text(
                         text = actionError!!,
                         color = StatusRed,
                         fontSize = 12.sp,
-                        fontFamily = FontFamily.Monospace
+                        fontFamily = SourceCodeProFamily
                     )
                 }
             }
@@ -246,7 +246,7 @@ fun DestinationsScreen(
                     text = message,
                     color = if (message == "Routes synced") StatusGreen else StatusRed,
                     fontSize = 12.sp,
-                    fontFamily = FontFamily.Monospace
+                    fontFamily = SourceCodeProFamily
                 )
             }
 
@@ -259,7 +259,7 @@ fun DestinationsScreen(
                         Text(
                             text = "Loading destinations...",
                             fontSize = 14.sp,
-                            color = Slate500
+                            color = TextSecondary
                         )
                     }
                 }
@@ -273,7 +273,7 @@ fun DestinationsScreen(
                         Text(
                             text = if (showOnlyHome) "No home destinations found. Clear the filter to see all destinations." else "No destinations yet. Finish a mapping session, then add a named destination.",
                             fontSize = 14.sp,
-                            color = Slate500
+                            color = TextSecondary
                         )
                     }
                 }
@@ -292,18 +292,18 @@ fun DestinationsScreen(
                                         text = "Route slot $slot - ${members.size} stops",
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
-                                        fontFamily = FontFamily.Monospace,
-                                        color = Slate500
+                                        fontFamily = SourceCodeProFamily,
+                                        color = TextSecondary
                                     )
                                 }
                             }
                             items(members, key = { it.id }) { dest ->
                             Card(
-                                shape = RoundedCornerShape(6.dp),
+                                shape = RoundedCornerShape(Radius.md),
                                 colors = CardDefaults.cardColors(containerColor = PureWhite),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .border(1.dp, BorderHairline, RoundedCornerShape(6.dp))
+                                    .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
                                     .testTag("destination_card_${dest.id}")
                             ) {
                                 Column(
@@ -322,16 +322,16 @@ fun DestinationsScreen(
                                             Box(
                                                 modifier = Modifier
                                                     .size(36.dp)
-                                                    .clip(RoundedCornerShape(6.dp))
+                                                    .clip(RoundedCornerShape(Radius.md))
                                                     .background(SurfaceCanvas)
-                                                    .border(1.dp, BorderHairline, RoundedCornerShape(6.dp))
+                                                    .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
                                                     .testTag("destination_slot_$slot"),
                                                 contentAlignment = Alignment.Center
                                             ) {
                                                 Text(
                                                     text = slot.toString(),
                                                     fontSize = 13.sp,
-                                                    fontFamily = FontFamily.Monospace,
+                                                    fontFamily = SourceCodeProFamily,
                                                     color = Slate800
                                                 )
                                             }
@@ -342,7 +342,7 @@ fun DestinationsScreen(
                                                     text = dest.name,
                                                     fontSize = 15.sp,
                                                     fontWeight = FontWeight.SemiBold,
-                                                    color = Slate900
+                                                    color = TextPrimary
                                                 )
                                                 if (dest.is_home) {
                                                     Spacer(modifier = Modifier.width(6.dp))
@@ -368,8 +368,8 @@ fun DestinationsScreen(
                                                     "Map: ${dest.map_id ?: "default"}"
                                                 },
                                                 fontSize = 12.sp,
-                                                color = Slate500,
-                                                fontFamily = FontFamily.Monospace
+                                                color = TextSecondary,
+                                                fontFamily = SourceCodeProFamily
                                             )
                                         }
 
@@ -404,26 +404,26 @@ fun DestinationsScreen(
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .background(SurfaceCanvas, RoundedCornerShape(4.dp))
+                                                .background(SurfaceCanvas, RoundedCornerShape(Radius.xs))
                                                 .padding(horizontal = 10.dp, vertical = 6.dp),
                                             horizontalArrangement = Arrangement.SpaceBetween
                                         ) {
                                             Text(
                                                 text = "x: ${"%.2f".format(dest.x)}m",
                                                 fontSize = 12.sp,
-                                                fontFamily = FontFamily.Monospace,
+                                                fontFamily = SourceCodeProFamily,
                                                 color = Slate700
                                             )
                                             Text(
                                                 text = "y: ${"%.2f".format(dest.y)}m",
                                                 fontSize = 12.sp,
-                                                fontFamily = FontFamily.Monospace,
+                                                fontFamily = SourceCodeProFamily,
                                                 color = Slate700
                                             )
                                             Text(
                                                 text = "θ: ${"%.2f".format(dest.theta)}rad",
                                                 fontSize = 12.sp,
-                                                fontFamily = FontFamily.Monospace,
+                                                fontFamily = SourceCodeProFamily,
                                                 color = Slate700
                                             )
                                         }
@@ -490,7 +490,7 @@ fun DestinationsScreen(
                             isError = addName.length > 100,
                             supportingText = { Text("Required · up to 100 characters") },
                             singleLine = true,
-                            shape = RoundedCornerShape(6.dp),
+                            shape = RoundedCornerShape(Radius.md),
                             modifier = Modifier.fillMaxWidth()
                         )
                         Text("Robot: $roverName", style = MaterialTheme.typography.bodySmall)
@@ -505,7 +505,7 @@ fun DestinationsScreen(
                                         enabled = !saving,
                                         onClick = { addRouteSlot = slot.toString() },
                                         label = { Text("Slot $slot", fontSize = 12.sp) },
-                                        shape = RoundedCornerShape(4.dp)
+                                        shape = RoundedCornerShape(Radius.xs)
                                     )
                                 }
                             }
@@ -558,7 +558,7 @@ fun DestinationsScreen(
                             }
                         },
                         enabled = validForm && !saving,
-                        shape = RoundedCornerShape(6.dp),
+                        shape = RoundedCornerShape(Radius.md),
                         colors = ButtonDefaults.buttonColors(containerColor = ActionBlue)
                     ) {
                         Text(if (saving) "Creating…" else "Create destination")

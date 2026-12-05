@@ -31,7 +31,7 @@ fun PosePlotCanvas(
         modifier = modifier
             .fillMaxWidth()
             .background(PureWhite)
-            .border(1.dp, BorderHairline, RoundedCornerShape(6.dp))
+            .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
             .padding(12.dp)
     ) {
         // Header info with coordinates & label
@@ -44,20 +44,20 @@ fun PosePlotCanvas(
                 Text(
                     text = "LIVE POSE 2D PLOT",
                     fontSize = 11.sp,
-                    fontFamily = FontFamily.Monospace,
-                    color = Slate500
+                    fontFamily = SourceCodeProFamily,
+                    color = TextSecondary
                 )
                 Text(
                     text = "X: ${String.format("%.2f", currentPose.x)}m  Y: ${String.format("%.2f", currentPose.y)}m  θ: ${String.format("%.1f", Math.toDegrees(currentPose.theta))}°",
                     fontSize = 13.sp,
-                    fontFamily = FontFamily.Monospace,
-                    color = Slate900
+                    fontFamily = SourceCodeProFamily,
+                    color = TextPrimary
                 )
             }
             Text(
                 text = "Trail: ${poseTrail.size} pts",
                 fontSize = 11.sp,
-                fontFamily = FontFamily.Monospace,
+                fontFamily = SourceCodeProFamily,
                 color = Slate400
             )
         }
@@ -69,8 +69,8 @@ fun PosePlotCanvas(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(220.dp)
-                .background(SurfaceCanvas, RoundedCornerShape(4.dp))
-                .border(1.dp, BorderHairline, RoundedCornerShape(4.dp))
+                .background(SurfaceCanvas, RoundedCornerShape(Radius.xs))
+                .border(1.dp, BorderHairline, RoundedCornerShape(Radius.xs))
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val canvasWidth = size.width
@@ -186,8 +186,8 @@ fun PosePlotCanvas(
                 Text(
                     text = "Scale: 1m grid",
                     fontSize = 10.sp,
-                    fontFamily = FontFamily.Monospace,
-                    color = Slate600
+                    fontFamily = SourceCodeProFamily,
+                    color = TextSecondary
                 )
             }
 
@@ -202,8 +202,8 @@ fun PosePlotCanvas(
                 Text(
                     text = "Trail since screen opened",
                     fontSize = 10.sp,
-                    fontFamily = FontFamily.Monospace,
-                    color = Slate500
+                    fontFamily = SourceCodeProFamily,
+                    color = TextSecondary
                 )
             }
         }

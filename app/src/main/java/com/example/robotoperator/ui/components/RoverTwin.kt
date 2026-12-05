@@ -1,5 +1,7 @@
 package com.example.robotoperator.ui.components
 
+import com.example.ui.theme.SourceCodeProFamily
+
 import android.graphics.PointF
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -198,7 +200,7 @@ private fun TwinHud(
         style = TextStyle(
             fontSize = 10.sp,
             lineHeight = 16.sp,
-            fontFamily = FontFamily.Monospace,
+            fontFamily = SourceCodeProFamily,
             fontWeight = FontWeight.Medium,
             color = TwinColors.Muted
         ),

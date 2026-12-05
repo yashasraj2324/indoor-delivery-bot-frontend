@@ -50,7 +50,7 @@ private val routeColors = listOf(
 fun FloorPlan(maps: List<RouteMap>, modifier: Modifier = Modifier) {
     val drawable = maps.filter { it.path.size >= 2 }
     if (drawable.isEmpty()) {
-        Text("No recorded routes to draw yet. Record a route, then sync routes.", fontSize = 12.sp, color = Slate500)
+        Text("No recorded routes to draw yet. Record a route, then sync routes.", fontSize = 12.sp, color = TextSecondary)
         return
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -58,7 +58,7 @@ fun FloorPlan(maps: List<RouteMap>, modifier: Modifier = Modifier) {
             Modifier
                 .fillMaxWidth()
                 .height(200.dp)
-                .border(1.dp, BorderHairline, RoundedCornerShape(6.dp))
+                .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
                 .testTag("floor_plan")
         ) {
             val fit = StopRules.fitToBox(drawable, size.width, size.height)
@@ -92,7 +92,7 @@ fun FloorPlan(maps: List<RouteMap>, modifier: Modifier = Modifier) {
                 )
             }
         }
-        Text("Dot filled = route end, ring = mid-route stop. Black dot = start. Distances are the rover's own dead reckoning.", fontSize = 10.sp, color = Slate500)
+        Text("Dot filled = route end, ring = mid-route stop. Black dot = start. Distances are the rover's own dead reckoning.", fontSize = 10.sp, color = TextSecondary)
     }
 }
 

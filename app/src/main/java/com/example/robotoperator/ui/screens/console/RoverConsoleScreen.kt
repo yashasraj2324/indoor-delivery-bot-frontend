@@ -1,5 +1,9 @@
 package com.example.robotoperator.ui.screens.console
 
+import com.example.ui.theme.Radius
+import com.example.ui.theme.TextSecondary
+import com.example.ui.theme.SourceCodeProFamily
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -146,13 +150,13 @@ fun RoverConsoleScreen(
                             text = "ROVER 3D CONSOLE",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = SourceCodeProFamily,
                             color = Slate800
                         )
                         Text(
                             text = "Live rover twin · the rover's own report",
                             fontSize = 11.sp,
-                            color = Slate500
+                            color = TextSecondary
                         )
                     }
                 },
@@ -187,8 +191,8 @@ fun RoverConsoleScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(320.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .border(1.dp, BorderHairline, RoundedCornerShape(6.dp))
+                    .clip(RoundedCornerShape(Radius.md))
+                    .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
                     .testTag("rover_console_twin")
             ) {
                 RoverTwin(
@@ -211,9 +215,9 @@ fun RoverConsoleScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(RoundedCornerShape(Radius.md))
                     .background(PureWhite)
-                    .border(1.dp, BorderHairline, RoundedCornerShape(6.dp))
+                    .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -221,13 +225,13 @@ fun RoverConsoleScreen(
                     text = "ROVER LINK",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace,
-                    color = Slate500
+                    fontFamily = SourceCodeProFamily,
+                    color = TextSecondary
                 )
                 Text(
                     text = "The rover runs its own access point. Put the phone on the SMART-MATE network to read it directly.",
                     fontSize = 11.sp,
-                    color = Slate500
+                    color = TextSecondary
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
@@ -259,7 +263,7 @@ fun RoverConsoleScreen(
                             linkError = null
                         },
                         enabled = !busy,
-                        shape = RoundedCornerShape(6.dp),
+                        shape = RoundedCornerShape(Radius.md),
                         colors = ButtonDefaults.buttonColors(containerColor = ActionBlue),
                         modifier = Modifier.weight(1f).testTag("rover_link_save")
                     ) { Text("Use this address", fontSize = 13.sp) }
@@ -286,15 +290,15 @@ fun RoverConsoleScreen(
                             }
                         },
                         enabled = !busy,
-                        shape = RoundedCornerShape(6.dp),
+                        shape = RoundedCornerShape(Radius.md),
                         modifier = Modifier.weight(1f).testTag("rover_link_backend")
                     ) { Text("Point backend here", fontSize = 13.sp) }
                 }
                 linkMessage?.let {
-                    Text(it, fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = StatusGreen)
+                    Text(it, fontSize = 11.sp, fontFamily = SourceCodeProFamily, color = StatusGreen)
                 }
                 linkError?.let {
-                    Text(it, fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = StatusRed)
+                    Text(it, fontSize = 11.sp, fontFamily = SourceCodeProFamily, color = StatusRed)
                 }
             }
 
@@ -302,9 +306,9 @@ fun RoverConsoleScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(RoundedCornerShape(Radius.md))
                     .background(PureWhite)
-                    .border(1.dp, BorderHairline, RoundedCornerShape(6.dp))
+                    .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -312,8 +316,8 @@ fun RoverConsoleScreen(
                     text = "MANUAL DRIVE",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace,
-                    color = Slate500
+                    fontFamily = SourceCodeProFamily,
+                    color = TextSecondary
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -323,39 +327,39 @@ fun RoverConsoleScreen(
                     OutlinedButton(
                         onClick = { drive("L") },
                         enabled = !busy,
-                        shape = RoundedCornerShape(4.dp),
+                        shape = RoundedCornerShape(Radius.xs),
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("drive_left")
                     ) { Text("◀") }
                     OutlinedButton(
                         onClick = { drive("F") },
                         enabled = !busy,
-                        shape = RoundedCornerShape(4.dp),
+                        shape = RoundedCornerShape(Radius.xs),
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("drive_forward")
                     ) { Text("▲") }
                     OutlinedButton(
                         onClick = { drive("S") },
                         enabled = !busy,
-                        shape = RoundedCornerShape(4.dp),
+                        shape = RoundedCornerShape(Radius.xs),
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("drive_stop")
                     ) { Text("■", color = StatusRed) }
                     OutlinedButton(
                         onClick = { drive("R") },
                         enabled = !busy,
-                        shape = RoundedCornerShape(4.dp),
+                        shape = RoundedCornerShape(Radius.xs),
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("drive_right")
                     ) { Text("▶") }
                     OutlinedButton(
                         onClick = { drive("B") },
                         enabled = !busy,
-                        shape = RoundedCornerShape(4.dp),
+                        shape = RoundedCornerShape(Radius.xs),
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("drive_back")
                     ) { Text("▼") }
                 }
                 Text(
                     text = "MOTOR PWM  $speed",
                     fontSize = 11.sp,
-                    fontFamily = FontFamily.Monospace,
-                    color = Slate500
+                    fontFamily = SourceCodeProFamily,
+                    color = TextSecondary
                 )
                 Slider(
                     value = speed,
@@ -377,7 +381,7 @@ fun RoverConsoleScreen(
                 Text(
                     text = "Every command goes through the backend so it is written to the audit log. The rover drives itself for a delivery.",
                     fontSize = 11.sp,
-                    color = Slate500
+                    color = TextSecondary
                 )
             }
 
@@ -400,7 +404,7 @@ fun RoverConsoleScreen(
                     }
                 },
                 enabled = !busy,
-                shape = RoundedCornerShape(6.dp),
+                shape = RoundedCornerShape(Radius.md),
                 colors = ButtonDefaults.buttonColors(containerColor = StatusRed),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("console_estop")
             ) {
@@ -408,7 +412,7 @@ fun RoverConsoleScreen(
                     "EMERGENCY STOP",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Black,
-                    fontFamily = FontFamily.Monospace
+                    fontFamily = SourceCodeProFamily
                 )
             }
             Text(

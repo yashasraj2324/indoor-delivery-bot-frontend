@@ -64,7 +64,7 @@ fun StatusStrip(
                                 "STALE" -> StatusAmber.copy(alpha = 0.2f)
                                 else -> StatusGrey.copy(alpha = 0.2f)
                             },
-                            RoundedCornerShape(4.dp)
+                            RoundedCornerShape(Radius.xs)
                         )
                         .padding(horizontal = 6.dp, vertical = 4.dp)
                 ) {
@@ -84,7 +84,7 @@ fun StatusStrip(
                         color = PureWhite,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace
+                        fontFamily = SourceCodeProFamily
                     )
                 }
 
@@ -93,8 +93,8 @@ fun StatusStrip(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
-                        .background(Slate800, RoundedCornerShape(4.dp))
-                        .clip(RoundedCornerShape(4.dp))
+                        .background(Slate800, RoundedCornerShape(Radius.xs))
+                        .clip(RoundedCornerShape(Radius.xs))
                         .padding(horizontal = 6.dp, vertical = 4.dp)
                         .testTag("mode_readout")
                 ) {
@@ -102,7 +102,7 @@ fun StatusStrip(
                         text = "MODE:",
                         color = Slate400,
                         fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace
+                        fontFamily = SourceCodeProFamily
                     )
                     Spacer(modifier = Modifier.width(3.dp))
                     Text(
@@ -114,7 +114,7 @@ fun StatusStrip(
                         },
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace
+                        fontFamily = SourceCodeProFamily
                     )
                 }
 
@@ -123,8 +123,8 @@ fun StatusStrip(
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
-                            .background(Slate800, RoundedCornerShape(4.dp))
-                            .clip(RoundedCornerShape(4.dp))
+                            .background(Slate800, RoundedCornerShape(Radius.xs))
+                            .clip(RoundedCornerShape(Radius.xs))
                             .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onOpenConsoleClick)
                             .padding(horizontal = 6.dp, vertical = 4.dp)
                             .testTag("open_rover_console")
@@ -134,7 +134,7 @@ fun StatusStrip(
                             color = Slate300,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.Monospace
+                            fontFamily = SourceCodeProFamily
                         )
                     }
                 }
@@ -155,7 +155,7 @@ fun StatusStrip(
                         text = if (isLiveConnected) "LIVE" else "OFFLINE",
                         color = if (isLiveConnected) Slate400 else StatusAmber,
                         fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace
+                        fontFamily = SourceCodeProFamily
                     )
                 }
             }
@@ -166,7 +166,7 @@ fun StatusStrip(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .defaultMinSize(minWidth = 84.dp, minHeight = 36.dp)
-                        .clip(RoundedCornerShape(4.dp))
+                        .clip(RoundedCornerShape(Radius.xs))
                         .background(StatusRed)
                         .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onEStopClick)
                         .padding(horizontal = 10.dp, vertical = 6.dp)
@@ -177,7 +177,7 @@ fun StatusStrip(
                         color = PureWhite,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Black,
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = SourceCodeProFamily,
                         letterSpacing = 0.5.sp
                     )
                 }
@@ -188,7 +188,7 @@ fun StatusStrip(
             text = "Last seen: ${robotStatus.last_seen ?: "unknown"}. ${safetyTelemetryContext(connectionState, isLiveConnected)}",
             color = Slate400,
             fontSize = 11.sp,
-            fontFamily = FontFamily.Monospace,
+            fontFamily = SourceCodeProFamily,
             modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 6.dp)
         )
     }
