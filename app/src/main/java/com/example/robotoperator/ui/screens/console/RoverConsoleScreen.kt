@@ -421,7 +421,20 @@ fun RoverConsoleScreen(
             RoverControlPanels(
                 state = panelsState,
                 controller = panelsController,
-                settingsStore = settingsStore
+                settingsStore = settingsStore,
+                // Turn the markers passed during the recording into stops in the backend straight away.
+                onRouteSaved = {
+                    scope.launch {
+                        try {
+                            val service = apiClient.getService()
+                            service.getMyRobots().firstOrNull()?.let { service.syncRobotRoutes(it.id) }
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            // Not fatal: "Sync routes" in Destinations does the same later.
+                        }
+                    }
+                }
             )
         }
     }

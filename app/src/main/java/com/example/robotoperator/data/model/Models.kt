@@ -203,7 +203,60 @@ data class Destination(
     val route_room: Int? = null,
     val is_home: Boolean = false,
     val created_at: String? = null,
-    val updated_at: String? = null
+    val updated_at: String? = null,
+    // Multi-stop routes: a stop is one marker room on a recorded route.
+    val route_map_id: String? = null,
+    val stop_room: Int? = null,
+    val stop_order: Int? = null,
+    val marker_id: Int? = null,
+    // route_end | intermediate | unrecorded | null (not a stop)
+    val stop_state: String? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class CreateStopRequest(
+    val robot_id: String,
+    val name: String,
+    val room: Int? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class RouteMapStop(
+    val destination_id: String,
+    val name: String,
+    val room: Int,
+    val order: Int? = null,
+    val marker_id: Int? = null,
+    // metres from the route's start (dead reckoned, not a map-frame position)
+    val x: Double = 0.0,
+    val y: Double = 0.0,
+    val state: String? = null,
+    val is_route_end: Boolean = false
+)
+
+@JsonClass(generateAdapter = true)
+data class RouteMap(
+    val id: String,
+    val robot_id: String,
+    val route_slot: Int,
+    val name: String,
+    val steps: Int = 0,
+    // centimetres from the route's start
+    val path: List<List<Double>> = emptyList(),
+    val stops: List<RouteMapStop> = emptyList(),
+    val synced_at: String? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class RoverCapabilities(
+    val reachable: Boolean = false,
+    val firmware: String? = null,
+    val multi_stop: Boolean = false,
+    val caps: List<String> = emptyList(),
+    val max_routes: Int = 5,
+    val max_steps: Int = 80,
+    val qr: String? = null,
+    val aruco: String? = null
 )
 
 @JsonClass(generateAdapter = true)
@@ -264,7 +317,11 @@ data class Delivery(
     val cancellation_requested: Boolean? = null,
     // "rover_otp" = the recipient verified on the rover, "app_confirmation" =
     // an operator confirmed the hand-over in this app.
-    val verification_method: String? = null
+    val verification_method: String? = null,
+    // Advisory camera check of the destination's ArUco marker at arrival:
+    // VERIFIED | NOT_SEEN | SKIPPED, null while it has not run.
+    val marker_check: String? = null,
+    val marker_checked_at: String? = null
 )
 
 @JsonClass(generateAdapter = true)

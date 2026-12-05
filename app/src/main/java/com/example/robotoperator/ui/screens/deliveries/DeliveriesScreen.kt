@@ -41,6 +41,7 @@ import com.example.robotoperator.data.model.isAdministratorRole
 import com.example.robotoperator.data.model.isValidDeliveryRoute
 import com.example.robotoperator.data.prefs.ServerSettingsStore
 import com.example.robotoperator.state.AuthManager
+import com.example.robotoperator.data.robot.StopRules
 import com.example.robotoperator.state.RobotStateHolder
 import com.example.robotoperator.ui.components.StatusBadge
 import com.example.ui.theme.*
@@ -59,6 +60,8 @@ fun DeliveriesScreen(
     var isLoading by remember { mutableStateOf(true) }
     var isCreating by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    // Mid-route stops can be booked only when the rover firmware reports it (unknown counts as no).
+    var multiStop by remember { mutableStateOf(false) }
 
     var showCreateDialog by rememberSaveable { mutableStateOf(false) }
     var selectedDestinationId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -91,6 +94,13 @@ fun DeliveriesScreen(
                     service.getMyDeliveries()
                 }
                 destinations = service.getDestinations()
+                multiStop = try {
+                    service.getRoverCapabilities().multi_stop
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    false
+                }
             } catch (e: CancellationException) { throw e
             } catch (t: Exception) {
                 errorMessage = ApiErrorParser.parse(t).message
@@ -265,6 +275,16 @@ fun DeliveriesScreen(
                                         )
                                     }
 
+                                    StopRules.markerCheckText(delivery.marker_check)?.let { text ->
+                                        Text(
+                                            text = text,
+                                            fontSize = 11.sp,
+                                            fontFamily = FontFamily.Monospace,
+                                            color = if (delivery.marker_check == "NOT_SEEN") StatusRed else Slate500,
+                                            modifier = Modifier.testTag("marker_check_${delivery.id}")
+                                        )
+                                    }
+
                                     // Pickup and rover in monospace.
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -353,7 +373,8 @@ fun DeliveriesScreen(
                                 destinationId = selectedDestinationId,
                                 enabled = !isCreating,
                                 onSourceSelected = { selectedSourceId = it; selectedDestinationId = null },
-                                onDestinationSelected = { selectedDestinationId = it }
+                                onDestinationSelected = { selectedDestinationId = it },
+                                multiStop = multiStop
                             )
                         }
                     }

@@ -36,6 +36,8 @@ import com.example.robotoperator.data.api.ApiClient
 import com.example.robotoperator.data.api.ApiErrorParser
 import com.example.robotoperator.data.model.CreateDestinationRequest
 import com.example.robotoperator.data.model.Destination
+import com.example.robotoperator.data.model.RouteMap
+import com.example.robotoperator.data.robot.StopRules
 import com.example.robotoperator.state.RobotStateHolder
 import com.example.robotoperator.ui.components.StatusBadge
 import com.example.ui.theme.*
@@ -67,6 +69,9 @@ fun DestinationsScreen(
     var addRouteSlot by rememberSaveable { mutableStateOf("0") }
     var syncingRoutes by remember { mutableStateOf(false) }
     var syncMessage by remember { mutableStateOf<String?>(null) }
+    var routeMaps by remember { mutableStateOf<List<RouteMap>>(emptyList()) }
+    var showAddStop by rememberSaveable { mutableStateOf(false) }
+    var markerStop by remember { mutableStateOf<Destination?>(null) }
     val scope = rememberCoroutineScope()
 
     val selectedRouteSlot = addRouteSlot.toIntOrNull()
@@ -79,6 +84,14 @@ fun DestinationsScreen(
             actionError = null
             try {
                 destinations = apiClient.getService().getDestinations()
+                // The floor plan is optional: destinations still list if route maps cannot be read.
+                routeMaps = try {
+                    apiClient.getService().getRouteMaps()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    emptyList()
+                }
             } catch (e: CancellationException) { throw e
             } catch (t: Exception) {
                 actionError = ApiErrorParser.parse(t).message
@@ -158,6 +171,10 @@ fun DestinationsScreen(
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (roverRobotId != null) {
+                        TextButton(
+                            onClick = { showAddStop = true },
+                            modifier = Modifier.testTag("add_stop_button")
+                        ) { Text("Add stop", fontSize = 12.sp) }
                         TextButton(
                             enabled = !syncingRoutes,
                             onClick = {
@@ -265,7 +282,22 @@ fun DestinationsScreen(
                         modifier = Modifier.fillMaxSize(),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        items(filteredDestinations, key = { it.id }) { dest ->
+                        item(key = "floor_plan") { FloorPlan(routeMaps) }
+                        // Routes in slot order, each route's stops in the order the rover passes them.
+                        val groups = StopRules.grouped(filteredDestinations)
+                        groups.forEach { (slot, members) ->
+                            if (slot != null && members.size > 1) {
+                                item(key = "route_header_$slot") {
+                                    Text(
+                                        text = "Route slot $slot - ${members.size} stops",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        fontFamily = FontFamily.Monospace,
+                                        color = Slate500
+                                    )
+                                }
+                            }
+                            items(members, key = { it.id }) { dest ->
                             Card(
                                 shape = RoundedCornerShape(6.dp),
                                 colors = CardDefaults.cardColors(containerColor = PureWhite),
@@ -318,7 +350,12 @@ fun DestinationsScreen(
                                                 }
                                             }
                                             Text(
-                                                text = if (dest.route_slot != null) {
+                                                text = if (StopRules.stopLine(dest) != null) {
+                                                    buildString {
+                                                        append(StopRules.stopLine(dest))
+                                                        StopRules.stateLabel(dest.stop_state)?.let { append(" - $it") }
+                                                    }
+                                                } else if (dest.route_slot != null) {
                                                     buildString {
                                                         append("${dest.route_steps ?: 0} STEPS")
                                                         val checkpoints = dest.route_checkpoints ?: 0
@@ -336,6 +373,12 @@ fun DestinationsScreen(
                                             )
                                         }
 
+                                        if (StopRules.isStop(dest)) {
+                                            TextButton(
+                                                onClick = { markerStop = dest },
+                                                modifier = Modifier.testTag("marker_button_${dest.id}")
+                                            ) { Text("Marker", fontSize = 12.sp) }
+                                        }
                                         IconButton(
                                             onClick = {
                                                 deleteError = null
@@ -387,11 +430,24 @@ fun DestinationsScreen(
                                     }
                                 }
                             }
+                            }
                         }
                     }
                 }
             }
         }
+
+        if (showAddStop) {
+            roverRobotId?.let { robotId ->
+                AddStopDialog(
+                    apiClient = apiClient,
+                    robotId = robotId,
+                    onDismiss = { showAddStop = false },
+                    onCreated = { showAddStop = false; loadDestinations() }
+                )
+            }
+        }
+        markerStop?.let { stop -> MarkerDialog(apiClient, stop) { markerStop = null } }
 
         pendingDelete?.let { target ->
             AlertDialog(

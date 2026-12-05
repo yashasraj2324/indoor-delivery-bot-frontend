@@ -80,6 +80,24 @@ interface ApiService {
     @POST("destinations")
     suspend fun createDestination(@Body body: CreateDestinationRequest): Destination
 
+    // Multi-stop routes and markers
+    @POST("destinations/stops")
+    suspend fun createStop(@Body body: CreateStopRequest): Destination
+
+    @GET("route-maps")
+    suspend fun getRouteMaps(@Query("robot_id") robotId: String? = null): List<RouteMap>
+
+    @GET("robot/capabilities")
+    suspend fun getRoverCapabilities(): RoverCapabilities
+
+    // kind = aruco | qr | sheet; returns a PNG
+    @GET("destinations/{id}/marker.png")
+    suspend fun getMarker(
+        @Path("id") id: String,
+        @Query("kind") kind: String = "sheet",
+        @Query("px") px: Int? = null
+    ): okhttp3.ResponseBody
+
     @PATCH("destinations/{id}")
     suspend fun updateDestination(
         @Path("id") id: String,

@@ -49,10 +49,12 @@ import com.example.robotoperator.data.robot.RoverFirmwareMap
 import com.example.robotoperator.data.robot.RoverFirmwareStatus
 import com.example.robotoperator.data.robot.RoverPanelsController
 import com.example.robotoperator.data.robot.RoverPanelsState
+import com.example.robotoperator.data.robot.StopRules
 import com.example.ui.theme.ActionBlue
 import com.example.ui.theme.BorderHairline
 import com.example.ui.theme.PureWhite
 import com.example.ui.theme.Slate500
+import com.example.ui.theme.Slate700
 import com.example.ui.theme.Slate800
 import com.example.ui.theme.StatusAmber
 import com.example.ui.theme.StatusGreen
@@ -73,10 +75,17 @@ fun RoverControlPanels(
     state: RoverPanelsState,
     controller: RoverPanelsController,
     settingsStore: ServerSettingsStore,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    // Called after the rover accepted "save", so the backend can pick up the new route and its stops.
+    onRouteSaved: () -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     val status = state.status
+    var markersPassed by remember { mutableStateOf<List<Int>>(emptyList()) }
+    val recording = status?.state == "RECORDING"
+    LaunchedEffect(recording, status?.q?.room) {
+        markersPassed = if (recording) StopRules.notePassedRoom(markersPassed, status?.q?.room ?: -1) else emptyList()
+    }
     var message by remember { mutableStateOf<String?>(null) }
     var messageIsError by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
@@ -93,6 +102,7 @@ fun RoverControlPanels(
                 val reply = controller.perform(name, *params.toTypedArray())
                 message = reply.msg.ifBlank { if (reply.ok) "Done" else "The rover refused" }
                 messageIsError = !reply.ok
+                if (reply.ok && name == "save") onRouteSaved()
             } finally {
                 busy = false
             }
@@ -155,7 +165,8 @@ fun RoverControlPanels(
                     run("save", if (routeName.isBlank()) emptyList() else listOf("dest" to routeName.trim()))
                     routeName = ""
                 },
-                onShowMap = { mapSlot = it }
+                onShowMap = { mapSlot = it },
+                markersPassed = markersPassed
             )
             ReceiverCodeCard(status)
             CameraCard(
@@ -199,7 +210,8 @@ private fun RoutesCard(
     onRouteName: (String) -> Unit,
     onCommand: (String, String?, List<Pair<String, String>>) -> Unit,
     onSave: () -> Unit,
-    onShowMap: (Int) -> Unit
+    onShowMap: (Int) -> Unit,
+    markersPassed: List<Int> = emptyList()
 ) {
     val c = RoverActions.controlsFor(status)
     val enabled = reachable && !busy
@@ -209,6 +221,14 @@ private fun RoutesCard(
         RoverActions.blockedReason(status)?.let { Text(it, fontSize = 11.sp, color = StatusAmber) }
         if (status.state == "RECORDING") {
             Text("Recording - drive the route with the pad above, then give it a name and Save.", fontSize = 12.sp, color = StatusRed)
+            Text(
+                text = if (markersPassed.isEmpty()) "No marker passed yet. Each marker the camera reads becomes a stop."
+                else "Stops so far: " + markersPassed.joinToString(" > ") { "ROOM $it" },
+                fontSize = 12.sp,
+                fontFamily = FontFamily.Monospace,
+                color = Slate700,
+                modifier = Modifier.testTag("recording_stops")
+            )
         }
         Button(
             onClick = { onCommand("record", null, emptyList()) },

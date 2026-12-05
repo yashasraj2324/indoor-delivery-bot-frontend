@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.robotoperator.data.model.Destination
+import com.example.robotoperator.data.robot.StopRules
 
 @Composable
 internal fun DeliveryLocationSelection(
@@ -18,7 +19,9 @@ internal fun DeliveryLocationSelection(
     enabled: Boolean,
     onSourceSelected: (String) -> Unit,
     onDestinationSelected: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    // Whether the rover firmware can stop at a mid-route marker (GET /robot/capabilities).
+    multiStop: Boolean = false
 ) {
     val source = locations.firstOrNull { it.id == sourceId }
     // A rover route destination carries its own pickup and drop-off timing, so
@@ -46,11 +49,27 @@ internal fun DeliveryLocationSelection(
         Text("Destination")
         LazyColumn(Modifier.heightIn(max = 140.dp).testTag("destination_locations")) {
             items(destinationCandidates, key = { it.id }) { location ->
-                TextButton(
-                    enabled = enabled,
-                    onClick = { onDestinationSelected(location.id) },
-                    modifier = Modifier.fillMaxWidth().testTag("destination_${location.id}")
-                ) { Text((if (location.id == destinationId) "Selected: " else "") + location.name) }
+                val blocked = StopRules.blockedReason(location, multiStop)
+                Column(Modifier.fillMaxWidth()) {
+                    TextButton(
+                        enabled = enabled && blocked == null,
+                        onClick = { onDestinationSelected(location.id) },
+                        modifier = Modifier.fillMaxWidth().testTag("destination_${location.id}")
+                    ) {
+                        val line = StopRules.stopLine(location)
+                        Text(
+                            (if (location.id == destinationId) "Selected: " else "") + location.name +
+                                (if (line != null) "  ($line)" else "")
+                        )
+                    }
+                    if (blocked != null) {
+                        Text(
+                            blocked,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.testTag("destination_blocked_${location.id}")
+                        )
+                    }
+                }
             }
         }
     }
