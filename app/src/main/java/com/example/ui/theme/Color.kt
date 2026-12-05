@@ -38,3 +38,41 @@ val StatusGreyBorder = Color(0xFFCBD5E1)
 
 val BorderHairline = Color(0xFFE2E8F0)
 val SurfaceCanvas = Color(0xFFF8FAFC)
+
+// ---------------------------------------------------------------------------
+// Design-system aliases
+//
+// The Stitch design system names colours by role, not by hue. These aliases map
+// those role names onto the existing slate/status values so screens can read
+// `TextSecondary` instead of guessing which slate step is "secondary".
+// ---------------------------------------------------------------------------
+
+/** on-canvas / on-surface */
+val TextPrimary = Slate900
+
+/** on-surface-variant */
+val TextSecondary = Slate500
+
+/** Muted metadata. */
+val TextTertiary = Slate400
+
+/** outline-strong */
+val OutlineStrong = Slate300
+
+/** surface-subtle */
+val SurfaceSubtle = Slate100
+
+/** Text drawn on a filled success surface. */
+val OnSuccess = Color(0xFF272727)
+
+/** Text drawn on a filled warning surface. */
+val OnWarning = Color(0xFF2A2A2A)
+
+/** on-success-container */
+val OnSuccessContainer = Color(0xFF166534)
+
+/** on-warning-container */
+val OnWarningContainer = Color(0xFF92400E)
+
+/** on-danger-container */
+val OnDangerContainer = Color(0xFF991B1B)
