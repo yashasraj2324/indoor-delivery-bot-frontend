@@ -28,7 +28,7 @@ fun StatusBadge(
 ) {
     val cleanStatus = status.trim().uppercase()
     val (bgColor, textColor, dotColor) = when (cleanStatus) {
-        "ONLINE", "OK", "TRACKING", "SAFE", "COMPLETED", "ACTIVE", "GO_TO_SOURCE", "GO_TO_DESTINATION", "DELIVERED" ->
+        "ONLINE", "OK", "TRACKING", "SAFE", "COMPLETED", "ACTIVE", "GO_TO_SOURCE", "GO_TO_DESTINATION", "DELIVERED", "CONFIGURED" ->
             Triple(StatusGreenBg, OnSuccessContainer, StatusGreen)
 
         "PAUSED", "SLOW", "REPLAN", "RELOCATING", "WARNING", "WARN", "STALE", "AT_SOURCE", "ARRIVED", "RETURN_HOME" ->

@@ -23,6 +23,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -94,7 +95,8 @@ fun RoverConsoleScreen(
     apiClient: ApiClient,
     settingsStore: ServerSettingsStore,
     stateHolder: RobotStateHolder,
-    onNavigateBack: () -> Unit
+    onNavigateBack: () -> Unit,
+    onOpenFullScreenTwin: () -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     val robotStatus by stateHolder.robotStatus.collectAsState()
@@ -166,6 +168,12 @@ fun RoverConsoleScreen(
                     }
                 },
                 actions = {
+                    IconButton(
+                        onClick = onOpenFullScreenTwin,
+                        modifier = Modifier.testTag("rover_console_fullscreen")
+                    ) {
+                        Icon(Icons.Default.OpenInFull, contentDescription = "Open full-screen twin")
+                    }
                     IconButton(
                         onClick = { twinController.start() },
                         modifier = Modifier.testTag("rover_console_reload")

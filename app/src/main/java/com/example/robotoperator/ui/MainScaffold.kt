@@ -34,6 +34,7 @@ import com.example.robotoperator.ui.screens.more.MoreScreen
 import com.example.robotoperator.ui.screens.more.UsersScreen
 import com.example.robotoperator.ui.screens.server.ServerSettingsScreen
 import com.example.robotoperator.ui.screens.console.RoverConsoleScreen
+import com.example.robotoperator.ui.screens.console.TwinScreen
 import com.example.ui.theme.ActionBlue
 import com.example.ui.theme.PureWhite
 import com.example.ui.theme.Slate600
@@ -55,6 +56,7 @@ sealed class SubScreen {
     object ServerSettings : SubScreen()
     object Demo : SubScreen()
     object RoverConsole : SubScreen()
+    object Twin : SubScreen()
 }
 
 @Composable
@@ -278,7 +280,16 @@ fun MainScaffold(
                         apiClient = apiClient,
                         settingsStore = settingsStore,
                         stateHolder = stateHolder,
-                        onNavigateBack = { currentSubScreen = SubScreen.None }
+                        onNavigateBack = { currentSubScreen = SubScreen.None },
+                        onOpenFullScreenTwin = { currentSubScreen = SubScreen.Twin }
+                    )
+                }
+                is SubScreen.Twin -> {
+                    TwinScreen(
+                        apiClient = apiClient,
+                        settingsStore = settingsStore,
+                        stateHolder = stateHolder,
+                        onNavigateBack = { currentSubScreen = SubScreen.RoverConsole }
                     )
                 }
                 is SubScreen.None -> {

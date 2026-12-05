@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import com.example.robotoperator.data.api.ApiClient
 import com.example.robotoperator.data.prefs.ServerSettingsStore
@@ -16,6 +17,7 @@ import com.example.robotoperator.state.AuthManager
 import com.example.robotoperator.state.RobotStateHolder
 import com.example.robotoperator.ui.MainScaffold
 import com.example.robotoperator.ui.screens.auth.LoginScreen
+import com.example.robotoperator.ui.screens.auth.WelcomeScreen
 import com.example.robotoperator.ui.screens.server.ServerSettingsScreen
 import com.example.ui.theme.PureWhite
 import com.example.ui.theme.RobotOperatorTheme
@@ -51,6 +53,7 @@ fun OperatorAppRoot(settingsStore: ServerSettingsStore) {
 
     val isAuthenticated by authManager.isAuthenticated.collectAsState()
     var showServerSettingsOnAuth by remember { mutableStateOf(false) }
+    var pendingRole by rememberSaveable { mutableStateOf<String?>(null) }
     if (isAuthenticated) {
         MainScaffold(
             settingsStore = settingsStore,
@@ -59,6 +62,7 @@ fun OperatorAppRoot(settingsStore: ServerSettingsStore) {
             stateHolder = stateHolder,
             onLoggedOut = {
                 showServerSettingsOnAuth = false
+                pendingRole = null
             }
         )
     } else {
@@ -75,6 +79,14 @@ fun OperatorAppRoot(settingsStore: ServerSettingsStore) {
                     showServerSettingsOnAuth = false
                 }
             )
+        } else if (pendingRole == null) {
+            WelcomeScreen(
+                settingsStore = settingsStore,
+                onChooseRole = { pendingRole = it },
+                onNavigateServerSettings = {
+                    showServerSettingsOnAuth = true
+                }
+            )
         } else {
             LoginScreen(
                 authManager = authManager,
@@ -84,7 +96,10 @@ fun OperatorAppRoot(settingsStore: ServerSettingsStore) {
                 },
                 onLoginSuccess = {
                     // isAuthenticated updates automatically
-                }
+                    pendingRole = null
+                },
+                initialRole = pendingRole,
+                onBackToWelcome = { pendingRole = null }
             )
         }
     }
