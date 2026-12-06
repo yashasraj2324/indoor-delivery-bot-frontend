@@ -18,12 +18,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.robotoperator.data.api.ApiClient
 import com.example.robotoperator.data.api.ApiErrorParser
 import com.example.robotoperator.data.prefs.BackendEnvironment
@@ -66,8 +63,7 @@ fun ServerSettingsScreen(
                 title = {
                     Text(
                         text = "Server Settings",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        style = SmartMateType.headlineSm,
                         color = TextPrimary
                     )
                 },
@@ -80,14 +76,14 @@ fun ServerSettingsScreen(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = "Back",
-                                tint = Slate800
+                                tint = TextPrimary
                             )
                         }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = PureWhite,
-                    titleContentColor = Slate900
+                    titleContentColor = TextPrimary
                 )
             )
         },
@@ -98,8 +94,8 @@ fun ServerSettingsScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(Spacing.screen),
+            verticalArrangement = Arrangement.spacedBy(Spacing.lg)
         ) {
             Card(
                 shape = RoundedCornerShape(Radius.md),
@@ -111,24 +107,22 @@ fun ServerSettingsScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                        .padding(Spacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.md)
                 ) {
                     Text(
                         text = "Backend Environment",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
+                        style = SmartMateType.titleMd,
                         color = TextPrimary
                     )
 
                     Text(
                         text = "No environment is used until you select it and save an endpoint. Production is never selected automatically.",
-                        fontSize = 12.sp,
-                        color = TextSecondary,
-                        lineHeight = 16.sp
+                        style = SmartMateType.bodySm,
+                        color = TextSecondary
                     )
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         BackendEnvironment.entries.forEach { environment ->
                             FilterChip(
                                 selected = selectedEnvironment == environment,
@@ -151,9 +145,8 @@ fun ServerSettingsScreen(
                                 BackendEnvironment.STAGING -> "Staging endpoints must use HTTPS."
                                 BackendEnvironment.PRODUCTION -> "Production endpoints must use HTTPS. Saving this selection enables production access."
                             },
-                            fontSize = 12.sp,
-                            color = TextSecondary,
-                            lineHeight = 16.sp
+                            style = SmartMateType.bodySm,
+                            color = TextSecondary
                         )
                     }
 
@@ -186,12 +179,10 @@ fun ServerSettingsScreen(
                     // Quick picks for the two demo paths.
                     Text(
                         text = "QUICK PICKS",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = SourceCodeProFamily,
+                        style = SmartMateType.labelMono,
                         color = TextSecondary
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         listOf(
                             "USB cable" to "http://127.0.0.1:8021",
                             "Laptop on Wi-Fi" to "https://192.168.4.2:8021"
@@ -203,22 +194,21 @@ fun ServerSettingsScreen(
                                     selectedEnvironment = BackendEnvironment.DEVELOPMENT
                                 },
                                 enabled = allowEndpointChanges,
-                                label = { Text(label, fontSize = 11.sp) }
+                                label = { Text(label, style = SmartMateType.labelMd) }
                             )
                         }
                     }
                     Text(
                         text = "USB: run `adb reverse tcp:8021 tcp:8021`. SMART-MATE Wi-Fi: use HTTPS and a laptop certificate trusted by this phone; reserve 192.168.4.2 for the laptop or enter its actual address and matching certificate.",
-                        fontSize = 11.sp,
-                        color = TextSecondary,
-                        lineHeight = 15.sp
+                        style = SmartMateType.bodySm,
+                        color = TextSecondary
                     )
 
                     if (endpointError != null) {
                         Text(
                             text = endpointError,
                             color = StatusRed,
-                            fontSize = 12.sp
+                            style = SmartMateType.bodySm
                         )
                     }
 
@@ -226,7 +216,7 @@ fun ServerSettingsScreen(
                         Text(
                             text = "Sign out before changing backend environments. This prevents an authenticated session from being sent to a different server.",
                             color = StatusAmber,
-                            fontSize = 12.sp
+                            style = SmartMateType.bodySm
                         )
                     }
 
@@ -283,7 +273,7 @@ fun ServerSettingsScreen(
                                     if (success) StatusGreenBorder else StatusRedBorder,
                                     RoundedCornerShape(Radius.xs)
                                 )
-                                .padding(10.dp),
+                                .padding(Spacing.md),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
@@ -296,8 +286,7 @@ fun ServerSettingsScreen(
                             Text(
                                 text = msg,
                                 color = if (success) StatusGreen else StatusRed,
-                                fontSize = 12.sp,
-                                fontFamily = SourceCodeProFamily
+                                style = SmartMateType.monoSm
                             )
                         }
                     }
@@ -320,8 +309,7 @@ fun ServerSettingsScreen(
             ) {
                 Text(
                     text = "Save & Continue",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Medium
+                    style = SmartMateType.labelLg
                 )
             }
         }

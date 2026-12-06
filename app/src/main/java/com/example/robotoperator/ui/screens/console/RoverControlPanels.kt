@@ -1,6 +1,9 @@
 package com.example.robotoperator.ui.screens.console
 
 import com.example.ui.theme.Radius
+import com.example.ui.theme.SmartMateType
+import com.example.ui.theme.Spacing
+import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.ui.theme.SourceCodeProFamily
 
@@ -43,10 +46,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.robotoperator.data.prefs.ServerSettingsStore
 import com.example.robotoperator.data.robot.RoverActions
 import com.example.robotoperator.data.robot.RoverFirmwareMap
@@ -57,9 +57,6 @@ import com.example.robotoperator.data.robot.StopRules
 import com.example.ui.theme.ActionBlue
 import com.example.ui.theme.BorderHairline
 import com.example.ui.theme.PureWhite
-import com.example.ui.theme.Slate500
-import com.example.ui.theme.Slate700
-import com.example.ui.theme.Slate800
 import com.example.ui.theme.StatusAmber
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.StatusRed
@@ -119,19 +116,19 @@ fun RoverControlPanels(
         if (question != null) pending = PendingCommand(name, question, params) else run(name, params)
     }
 
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         PanelCard("DIRECT ROVER CONTROLS") {
             Text(
                 text = "These controls talk to the rover directly, so the phone must be on the SMART-MATE Wi-Fi. " +
                     "They are not in the backend audit log. Manual drive and emergency stop above still go through the backend.",
-                fontSize = 11.sp,
+                style = SmartMateType.bodySm,
                 color = TextSecondary
             )
             if (settingsStore.roverIp != ServerSettingsStore.DEFAULT_ROVER_IP) {
                 Text(
                     text = "Android only allows plain HTTP to ${ServerSettingsStore.DEFAULT_ROVER_IP}. " +
                         "Another rover address will be blocked.",
-                    fontSize = 11.sp,
+                    style = SmartMateType.bodySm,
                     color = StatusAmber
                 )
             }
@@ -141,16 +138,14 @@ fun RoverControlPanels(
                     !state.reachable -> "Rover not reachable from this phone"
                     else -> "Rover reachable · state ${status?.state ?: "?"}"
                 },
-                fontSize = 12.sp,
-                fontFamily = SourceCodeProFamily,
+                style = SmartMateType.monoSm,
                 color = if (state.reachable) StatusGreen else StatusRed,
                 modifier = Modifier.testTag("rover_direct_state")
             )
             message?.let {
                 Text(
                     it,
-                    fontSize = 12.sp,
-                    fontFamily = SourceCodeProFamily,
+                    style = SmartMateType.monoSm,
                     color = if (messageIsError) StatusRed else StatusGreen,
                     modifier = Modifier.testTag("rover_direct_message")
                 )
@@ -222,15 +217,14 @@ private fun RoutesCard(
     val selected = status.dests.firstOrNull { it.i == status.dest }?.n
 
     PanelCard("ROUTES") {
-        RoverActions.blockedReason(status)?.let { Text(it, fontSize = 11.sp, color = StatusAmber) }
+        RoverActions.blockedReason(status)?.let { Text(it, style = SmartMateType.bodySm, color = StatusAmber) }
         if (status.state == "RECORDING") {
-            Text("Recording - drive the route with the pad above, then give it a name and Save.", fontSize = 12.sp, color = StatusRed)
+            Text("Recording - drive the route with the pad above, then give it a name and Save.", style = SmartMateType.bodySm, color = StatusRed)
             Text(
                 text = if (markersPassed.isEmpty()) "No marker passed yet. Each marker the camera reads becomes a stop."
                 else "Stops so far: " + markersPassed.joinToString(" > ") { "ROOM $it" },
-                fontSize = 12.sp,
-                fontFamily = SourceCodeProFamily,
-                color = Slate700,
+                style = SmartMateType.monoSm,
+                color = TextSecondary,
                 modifier = Modifier.testTag("recording_stops")
             )
         }
@@ -241,7 +235,7 @@ private fun RoutesCard(
             colors = ButtonDefaults.buttonColors(containerColor = StatusRed),
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("route_record")
         ) { Text("Record a new route") }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 value = routeName,
                 onValueChange = onRouteName,
@@ -260,14 +254,14 @@ private fun RoutesCard(
 
         Text(
             text = if (selected != null) "Selected route: $selected" else "No route selected.",
-            fontSize = 12.sp,
+            style = SmartMateType.bodySm,
             color = TextSecondary
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             CommandButton("Replay", "route_replay", enabled && c.replay, Modifier.weight(1f)) { onCommand("replay", selected, emptyList()) }
             CommandButton("Return home", "route_return", enabled && c.returnHome, Modifier.weight(1f)) { onCommand("return", null, emptyList()) }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             CommandButton("Pause", "route_pause", enabled && c.pause, Modifier.weight(1f)) { onCommand("pause", null, emptyList()) }
             CommandButton("Resume", "route_resume", enabled && c.resume, Modifier.weight(1f)) { onCommand("resume", null, emptyList()) }
             CommandButton("Stop", "route_stop", enabled && c.stop, Modifier.weight(1f)) { onCommand("cancel", null, emptyList()) }
@@ -275,13 +269,11 @@ private fun RoutesCard(
 
         Text(
             text = "SAVED ROUTES  ${status.dests.size}/${RoverActions.MAX_SLOTS}",
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            fontFamily = SourceCodeProFamily,
+            style = SmartMateType.labelMono,
             color = TextSecondary
         )
         if (status.dests.isEmpty()) {
-            Text("No saved routes. Record one, drive to the destination, then Save.", fontSize = 12.sp, color = TextSecondary)
+            Text("No saved routes. Record one, drive to the destination, then Save.", style = SmartMateType.bodySm, color = TextSecondary)
         }
         status.dests.forEach { r ->
             val isSelected = r.i == status.dest
@@ -289,12 +281,12 @@ private fun RoutesCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .border(if (isSelected) 2.dp else 1.dp, if (isSelected) ActionBlue else BorderHairline, RoundedCornerShape(Radius.md))
-                    .padding(10.dp)
+                    .padding(Spacing.md)
                     .testTag("route_row_${r.i}"),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Text((if (isSelected) "▶ " else "") + r.n, fontWeight = FontWeight.SemiBold, color = Slate800)
-                Text("${r.c} steps · ${r.q} QR checkpoints · delivered ${r.d}x", fontSize = 11.sp, color = TextSecondary)
+                Text((if (isSelected) "▶ " else "") + r.n, style = SmartMateType.titleMd, color = TextPrimary)
+                Text("${r.c} steps · ${r.q} QR checkpoints · delivered ${r.d}x", style = SmartMateType.bodySm, color = TextSecondary)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     CommandButton("Select", "route_select_${r.i}", enabled && c.editRoutes, Modifier.weight(1f)) {
                         onCommand("select", r.n, listOf("i" to r.i.toString()))
@@ -323,7 +315,7 @@ private fun CommandButton(
         enabled = enabled,
         shape = RoundedCornerShape(Radius.md),
         modifier = modifier.heightIn(min = 44.dp).testTag(tag)
-    ) { Text(label, fontSize = 12.sp, color = if (danger && enabled) StatusRed else Color.Unspecified) }
+    ) { Text(label, style = SmartMateType.labelMd, color = if (danger && enabled) StatusRed else Color.Unspecified) }
 }
 
 // ------------------------------------------------------------------------------------------ receiver code
@@ -334,29 +326,27 @@ private fun ReceiverCodeCard(status: RoverFirmwareStatus) {
         when {
             status.managed -> Text(
                 "Cloud-managed: the code is shown only to the assigned recipient, not on this console.",
-                fontSize = 12.sp, color = TextSecondary
+                style = SmartMateType.bodySm, color = TextSecondary
             )
-            d.active && d.verified -> Text("Delivery confirmed by the receiver.", fontSize = 13.sp, color = StatusGreen)
+            d.active && d.verified -> Text("Delivery confirmed by the receiver.", style = SmartMateType.bodyMd, color = StatusGreen)
             d.active && d.otp.isNotBlank() -> {
                 Text(
                     text = d.otp,
-                    fontSize = 36.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = SourceCodeProFamily,
+                    style = SmartMateType.monoXl,
                     color = StatusAmber,
                     modifier = Modifier.testTag("receiver_otp")
                 )
                 Text(
                     text = "valid ${d.left}s · ${d.tries}/${d.max} wrong tries used" +
                         (if (d.ref.isNotBlank()) " · reference ${d.ref}" else ""),
-                    fontSize = 11.sp,
+                    style = SmartMateType.bodySm,
                     color = TextSecondary
                 )
-                Text("Give this code to the person receiving the parcel.", fontSize = 11.sp, color = TextSecondary)
+                Text("Give this code to the person receiving the parcel.", style = SmartMateType.bodySm, color = TextSecondary)
             }
             else -> Text(
                 "No delivery is waiting for a receiver. The code appears here when the rover arrives.",
-                fontSize = 12.sp, color = TextSecondary
+                style = SmartMateType.bodySm, color = TextSecondary
             )
         }
     }
@@ -366,9 +356,9 @@ private fun ReceiverCodeCard(status: RoverFirmwareStatus) {
 @Composable
 private fun CameraCard(status: RoverFirmwareStatus, frame: ByteArray?, on: Boolean, onToggle: (Boolean) -> Unit) {
     PanelCard("CAMERA") {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Switch(checked = on, onCheckedChange = onToggle, modifier = Modifier.testTag("camera_switch"))
-            Text("Show the rover's phone camera", fontSize = 13.sp)
+            Text("Show the rover's phone camera", style = SmartMateType.bodyMd)
         }
         if (on) {
             val bitmap = remember(frame) {
@@ -382,19 +372,18 @@ private fun CameraCard(status: RoverFirmwareStatus, frame: ByteArray?, on: Boole
                     modifier = Modifier.fillMaxWidth().height(240.dp).clip(RoundedCornerShape(Radius.md)).testTag("camera_image")
                 )
             } else {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     CircularProgressIndicator(modifier = Modifier.height(18.dp))
                     Text(
                         "No frame yet. Open the rover's /phonecam page on the mounted phone and tap START CAMERA.",
-                        fontSize = 12.sp, color = TextSecondary
+                        style = SmartMateType.bodySm, color = TextSecondary
                     )
                 }
             }
         }
         Text(
             text = "mounted phone ${if (status.pcam) "sending" else "not sending"} · ESP32-CAM ${if (status.q.cam) "online" else "offline"}",
-            fontSize = 11.sp,
-            fontFamily = SourceCodeProFamily,
+            style = SmartMateType.monoSm,
             color = TextSecondary
         )
     }
@@ -404,21 +393,19 @@ private fun CameraCard(status: RoverFirmwareStatus, frame: ByteArray?, on: Boole
 @Composable
 private fun EventLogCard(status: RoverFirmwareStatus) {
     PanelCard("EVENT LOG") {
-        if (status.log.isEmpty()) Text("No events yet.", fontSize = 12.sp, color = TextSecondary)
+        if (status.log.isEmpty()) Text("No events yet.", style = SmartMateType.bodySm, color = TextSecondary)
         status.log.asReversed().take(30).forEach {
-            Text(it, fontSize = 11.sp, fontFamily = SourceCodeProFamily, color = Slate800)
+            Text(it, style = SmartMateType.monoSm, color = TextPrimary)
         }
         if (status.hist.isNotEmpty()) {
             Text(
                 text = "DELIVERY HISTORY",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                fontFamily = SourceCodeProFamily,
+                style = SmartMateType.labelMono,
                 color = TextSecondary,
                 modifier = Modifier.padding(top = 6.dp)
             )
             status.hist.asReversed().forEach {
-                Text(it, fontSize = 11.sp, fontFamily = SourceCodeProFamily, color = Slate800)
+                Text(it, style = SmartMateType.monoSm, color = TextPrimary)
             }
         }
     }
@@ -448,16 +435,16 @@ private fun RouteMapDialog(controller: RoverPanelsController, slot: Int, onClose
             when {
                 failed -> Text("The route could not be read from the rover.", color = StatusRed)
                 m == null -> CircularProgressIndicator()
-                else -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                else -> Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     RouteCanvas(m)
                     Text(
                         "${m.steps} steps, ends about ${m.end.getOrNull(0)?.toInt() ?: 0}, ${m.end.getOrNull(1)?.toInt() ?: 0} cm " +
                             "from the start (timed estimate, not measured).",
-                        fontSize = 11.sp,
+                        style = SmartMateType.bodySm,
                         color = TextSecondary
                     )
                     m.cps.forEach {
-                        Text("QR checkpoint: room ${it.room} at step ${it.step}", fontSize = 11.sp, color = TextSecondary)
+                        Text("QR checkpoint: room ${it.room} at step ${it.step}", style = SmartMateType.bodySm, color = TextSecondary)
                     }
                 }
             }
@@ -503,14 +490,12 @@ private fun PanelCard(title: String, content: @Composable ColumnScope.() -> Unit
             .clip(RoundedCornerShape(Radius.md))
             .background(PureWhite)
             .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(Spacing.lg),
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm)
     ) {
         Text(
             text = title,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            fontFamily = SourceCodeProFamily,
+            style = SmartMateType.labelMono,
             color = TextSecondary
         )
         content()

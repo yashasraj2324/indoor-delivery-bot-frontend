@@ -15,10 +15,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.robotoperator.data.api.ApiClient
 import com.example.robotoperator.data.api.ApiErrorParser
 import com.example.robotoperator.data.model.SystemEvent
@@ -84,8 +81,8 @@ fun EventsScreen(
                 title = {
                     Text(
                         text = "System Events",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
+                        style = SmartMateType.headlineSm,
+                        color = TextPrimary
                     )
                 },
                 navigationIcon = {
@@ -128,14 +125,14 @@ fun EventsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(PureWhite)
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(horizontal = Spacing.screen, vertical = Spacing.sm),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
             ) {
                 listOf("ALL", "INFO", "WARN", "ERROR", "CRITICAL").forEach { severity ->
                     FilterChip(
                         selected = selectedSeverityFilter == severity,
                         onClick = { selectedSeverityFilter = severity },
-                        label = { Text(if (severity == "WARN") "Warning" else severity.lowercase().replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelSmall) },
+                        label = { Text(if (severity == "WARN") "Warning" else severity.lowercase().replaceFirstChar { it.uppercase() }, style = SmartMateType.labelMd) },
                         modifier = Modifier.testTag("severity_filter_$severity")
                     )
                 }
@@ -143,9 +140,9 @@ fun EventsScreen(
 
             HorizontalDivider(color = BorderHairline, thickness = 1.dp)
             if (isLoading && events.isNotEmpty()) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-            if (events.isNotEmpty()) Text("${events.size} of $totalCount events", modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall)
+            if (events.isNotEmpty()) Text("${events.size} of $totalCount events", modifier = Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.sm), style = SmartMateType.bodySm, color = TextSecondary)
             if (errorMessage != null && events.isNotEmpty()) {
-                Text(errorMessage!!, color = StatusRed, modifier = Modifier.padding(horizontal = 16.dp))
+                Text(errorMessage!!, color = StatusRed, style = SmartMateType.bodySm, modifier = Modifier.padding(horizontal = Spacing.screen))
                 TextButton(enabled = !isLoading, onClick = { loadEvents() }) { Text("Retry refresh") }
             }
 
@@ -170,7 +167,7 @@ fun EventsScreen(
                         Text(
                             text = errorMessage ?: "Failed to load events",
                             color = StatusRed,
-                            style = MaterialTheme.typography.bodyMedium
+                            style = SmartMateType.bodyMd
                         )
                         Button(
                             onClick = { loadEvents() },
@@ -188,7 +185,7 @@ fun EventsScreen(
                     Text(
                         text = if (events.isEmpty()) "No system events logged" else "No events matching '$selectedSeverityFilter'",
                         color = TextSecondary,
-                        style = MaterialTheme.typography.bodyMedium
+                        style = SmartMateType.bodyMd
                     )
                 }
             } else {
@@ -196,8 +193,8 @@ fun EventsScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .testTag("events_list"),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    contentPadding = PaddingValues(Spacing.screen),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.sm)
                 ) {
                     items(filteredEvents, key = { it.id }) { item ->
                         EventItemCard(item)
@@ -226,9 +223,9 @@ private fun EventItemCard(event: SystemEvent) {
             .fillMaxWidth()
             .background(PureWhite, RoundedCornerShape(Radius.md))
             .border(1.dp, borderColor, RoundedCornerShape(Radius.md))
-            .padding(12.dp)
+            .padding(Spacing.md)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -237,33 +234,29 @@ private fun EventItemCard(event: SystemEvent) {
                 StatusBadge(status = event.severity)
                 Text(
                     text = event.created_at?.replace("T", " ")?.take(19) ?: "Unknown time",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontFamily = SourceCodeProFamily,
+                    style = SmartMateType.monoSm,
                     color = TextSecondary
                 )
             }
 
             Text(
                 text = event.type.ifBlank { "System Event" },
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
+                style = SmartMateType.titleMd,
                 color = TextPrimary
             )
 
             if (event.payload_json.isNotEmpty()) {
                 Text(
                     text = JSONObject(event.payload_json).toString(2),
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = SourceCodeProFamily,
-                    color = Slate700
+                    style = SmartMateType.monoSm,
+                    color = TextSecondary
                 )
             }
 
             if (!event.robot_id.isNullOrBlank()) {
                 Text(
                     text = "Robot: ${event.robot_id}",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontFamily = SourceCodeProFamily,
+                    style = SmartMateType.labelMono,
                     color = TextSecondary
                 )
             }

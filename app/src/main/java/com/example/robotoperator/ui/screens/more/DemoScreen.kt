@@ -1,7 +1,10 @@
 package com.example.robotoperator.ui.screens.more
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -42,21 +45,39 @@ fun DemoScreen(apiClient: ApiClient, onNavigateBack: () -> Unit) {
 
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text("VIVA DEMO") },
+            title = { Text("VIVA DEMO", style = SmartMateType.labelMono, color = TextPrimary) },
             navigationIcon = { IconButton(onClick = onNavigateBack, modifier = Modifier.testTag("demo_back")) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-            } }
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = TextPrimary)
+            } },
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = PureWhite)
         )
     }) { padding ->
-        Column(Modifier.padding(padding).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Live backend demonstration", style = MaterialTheme.typography.titleMedium)
-            Text(message, color = TextSecondary)
-            DemoRow("Backend", "Connected when this page loads")
-            DemoRow("Robot", robot?.let { "${it.name.ifBlank { it.id.take(8) }} — ${it.status} / ${it.control_mode}" } ?: "Unavailable")
-            DemoRow("Destinations", destinations.size.toString())
-            DemoRow("Deliveries", deliveries.size.toString())
-            Text("Dispatch requires a real robot gateway. This page never invents telemetry or robot state.", color = StatusAmber)
-            Button(onClick = { refresh() }, modifier = Modifier.fillMaxWidth().testTag("demo_refresh")) { Text("Refresh live data") }
+        Column(Modifier.padding(padding).padding(Spacing.screen).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            Text("Live backend demonstration", style = SmartMateType.headlineSm, color = TextPrimary)
+            Text(message, style = SmartMateType.bodySm, color = TextSecondary)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(PureWhite, RoundedCornerShape(Radius.md))
+                    .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
+                    .padding(Spacing.lg),
+                verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+            ) {
+                DemoRow("Backend", "Connected when this page loads")
+                HorizontalDivider(color = BorderHairline)
+                DemoRow("Robot", robot?.let { "${it.name.ifBlank { it.id.take(8) }} — ${it.status} / ${it.control_mode}" } ?: "Unavailable")
+                HorizontalDivider(color = BorderHairline)
+                DemoRow("Destinations", destinations.size.toString())
+                HorizontalDivider(color = BorderHairline)
+                DemoRow("Deliveries", deliveries.size.toString())
+            }
+            Text("Dispatch requires a real robot gateway. This page never invents telemetry or robot state.", style = SmartMateType.bodySm, color = StatusAmber)
+            Button(
+                onClick = { refresh() },
+                shape = RoundedCornerShape(Radius.sm),
+                colors = ButtonDefaults.buttonColors(containerColor = ActionBlue),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("demo_refresh")
+            ) { Text("Refresh live data", style = SmartMateType.labelLg) }
         }
     }
 }
@@ -64,7 +85,7 @@ fun DemoScreen(apiClient: ApiClient, onNavigateBack: () -> Unit) {
 @Composable
 private fun DemoRow(label: String, value: String) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, color = TextSecondary)
-        Text(value, color = TextPrimary)
+        Text(label, style = SmartMateType.bodySm, color = TextSecondary)
+        Text(value, style = SmartMateType.monoSm, color = TextPrimary)
     }
 }

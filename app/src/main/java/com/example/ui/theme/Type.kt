@@ -180,4 +180,12 @@ object SmartMateType {
         fontSize = 12.sp,
         lineHeight = 16.sp
     )
+
+    /** 36/42, bold. Large machine-readable code such as a receiver OTP. */
+    val monoXl = TextStyle(
+        fontFamily = SourceCodeProFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 36.sp,
+        lineHeight = 42.sp
+    )
 }

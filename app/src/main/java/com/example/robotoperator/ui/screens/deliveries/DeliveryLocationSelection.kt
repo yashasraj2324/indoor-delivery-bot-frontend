@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.robotoperator.data.model.Destination
 import com.example.robotoperator.data.robot.StopRules
+import com.example.ui.theme.SmartMateType
 
 @Composable
 internal fun DeliveryLocationSelection(
@@ -65,7 +66,7 @@ internal fun DeliveryLocationSelection(
                     if (blocked != null) {
                         Text(
                             blocked,
-                            style = MaterialTheme.typography.bodySmall,
+                            style = SmartMateType.bodySm,
                             modifier = Modifier.testTag("destination_blocked_${location.id}")
                         )
                     }

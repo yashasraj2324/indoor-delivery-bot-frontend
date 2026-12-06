@@ -25,7 +25,7 @@ fun KeyValRow(
     value: String?,
     modifier: Modifier = Modifier,
     isMonospace: Boolean = false,
-    valueColor: Color = Slate900,
+    valueColor: Color = TextPrimary,
     showDivider: Boolean = true,
     trailingContent: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null

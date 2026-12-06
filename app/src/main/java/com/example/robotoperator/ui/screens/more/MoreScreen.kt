@@ -27,11 +27,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import com.example.robotoperator.data.model.isAdministratorRole
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.robotoperator.data.prefs.ServerSettingsStore
 import com.example.robotoperator.state.AuthManager
 import com.example.robotoperator.ui.components.StatusBadge
@@ -67,8 +64,8 @@ fun MoreScreen(
             .fillMaxSize()
             .background(SurfaceCanvas)
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(Spacing.screen),
+        verticalArrangement = Arrangement.spacedBy(Spacing.lg)
     ) {
         val isAdmin = isAdministratorRole(currentUser?.role)
         val grantedRobots by authManager.grantedRobots.collectAsState()
@@ -79,12 +76,12 @@ fun MoreScreen(
                 .fillMaxWidth()
                 .background(PureWhite, RoundedCornerShape(Radius.md))
                 .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
-                .padding(16.dp)
+                .padding(Spacing.lg)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.md)
                 ) {
                     Box(
                         modifier = Modifier
@@ -102,17 +99,16 @@ fun MoreScreen(
 
                     Column(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                        verticalArrangement = Arrangement.spacedBy(Spacing.xs)
                     ) {
                         Text(
                             text = currentUser?.name ?: "Operator",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
+                            style = SmartMateType.headlineSm,
                             color = TextPrimary
                         )
                         Text(
                             text = currentUser?.email ?: "operator@local",
-                            style = MaterialTheme.typography.bodySmall,
+                            style = SmartMateType.bodySm,
                             color = TextSecondary
                         )
                     }
@@ -124,9 +120,8 @@ fun MoreScreen(
                     HorizontalDivider(color = BorderHairline, thickness = 1.dp)
                     Text(
                         text = if (grantedRobots.isEmpty()) "Granted Robots: None (Ask an admin to grant access)" else "Granted Robots (${grantedRobots.size}): ${grantedRobots.joinToString { it.name.ifBlank { it.id.take(6) } }}",
-                        fontSize = 11.sp,
-                        color = if (grantedRobots.isEmpty()) StatusAmber else Slate600,
-                        fontFamily = SourceCodeProFamily
+                        style = SmartMateType.monoSm,
+                        color = if (grantedRobots.isEmpty()) StatusAmber else TextSecondary
                     )
                 }
             }
@@ -139,12 +134,12 @@ fun MoreScreen(
                 .background(PureWhite, RoundedCornerShape(Radius.md))
                 .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
                 .clickable { onNavigateToServerSettings() }
-                .padding(14.dp)
+                .padding(Spacing.md)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(Spacing.md)
             ) {
                 Icon(
                     imageVector = Icons.Default.Dns,
@@ -154,13 +149,12 @@ fun MoreScreen(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Configured server",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = SmartMateType.labelMono,
                         color = TextSecondary
                     )
                     Text(
                         text = settingsStore.serverUrl,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontFamily = SourceCodeProFamily,
+                        style = SmartMateType.monoSm,
                         color = TextPrimary
                     )
                 }
@@ -168,7 +162,7 @@ fun MoreScreen(
                     imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
                     contentDescription = null,
                     modifier = Modifier.size(16.dp),
-                    tint = Slate400
+                    tint = TextTertiary
                 )
             }
         }
@@ -176,10 +170,9 @@ fun MoreScreen(
         // System administration section
         Text(
             text = if (isAdmin) "SYSTEM & ADMINISTRATION" else "PREFERENCES",
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
+            style = SmartMateType.labelMono,
             color = TextSecondary,
-            modifier = Modifier.padding(start = 4.dp, top = 4.dp)
+            modifier = Modifier.padding(start = Spacing.xs, top = Spacing.xs)
         )
 
         Box(
@@ -231,10 +224,9 @@ fun MoreScreen(
         // Account actions
         Text(
             text = "SESSION",
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
+            style = SmartMateType.labelMono,
             color = TextSecondary,
-            modifier = Modifier.padding(start = 4.dp, top = 4.dp)
+            modifier = Modifier.padding(start = Spacing.xs, top = Spacing.xs)
         )
 
         Button(
@@ -255,15 +247,15 @@ fun MoreScreen(
                 contentDescription = null,
                 modifier = Modifier.size(20.dp)
             )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text("Sign Out", fontWeight = FontWeight.SemiBold)
+            Spacer(modifier = Modifier.width(Spacing.sm))
+            Text("Sign Out", style = SmartMateType.labelLg)
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Spacing.lg))
         Text(
             text = "Robot Operator v1.0.0 • Internal Operations",
-            style = MaterialTheme.typography.labelSmall,
-            color = Slate400,
+            style = SmartMateType.bodySm,
+            color = TextTertiary,
             modifier = Modifier.align(Alignment.CenterHorizontally)
         )
     }
@@ -271,7 +263,7 @@ fun MoreScreen(
     if (showLogoutDialog) {
         AlertDialog(
             onDismissRequest = { showLogoutDialog = false },
-            title = { Text("Sign Out", fontWeight = FontWeight.SemiBold) },
+            title = { Text("Sign Out", style = SmartMateType.headlineSm) },
             text = { Text("Are you sure you want to end your operator session?") },
             confirmButton = {
                 Button(
@@ -296,7 +288,7 @@ fun MoreScreen(
                     Text("Cancel")
                 }
             },
-            shape = RoundedCornerShape(8.dp),
+            shape = RoundedCornerShape(Radius.md),
             containerColor = PureWhite
         )
     }
@@ -315,9 +307,9 @@ private fun MoreMenuItem(
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .testTag(tag)
-            .padding(16.dp),
+            .padding(Spacing.lg),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md)
     ) {
         Icon(
             imageVector = icon,
@@ -327,13 +319,12 @@ private fun MoreMenuItem(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
+                style = SmartMateType.titleMd,
                 color = TextPrimary
             )
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
+                style = SmartMateType.bodySm,
                 color = TextSecondary
             )
         }
@@ -341,7 +332,7 @@ private fun MoreMenuItem(
             imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
             contentDescription = null,
             modifier = Modifier.size(16.dp),
-            tint = Slate400
+            tint = TextTertiary
         )
     }
 }

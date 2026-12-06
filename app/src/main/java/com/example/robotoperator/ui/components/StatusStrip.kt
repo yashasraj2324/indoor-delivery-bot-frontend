@@ -12,10 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.robotoperator.data.model.RobotStatus
 import com.example.robotoperator.data.model.normalizedConnectionState
 import com.example.robotoperator.data.model.safetyTelemetryContext
@@ -82,9 +79,7 @@ fun StatusStrip(
                     Text(
                         text = connectionState,
                         color = PureWhite,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = SourceCodeProFamily
+                        style = SmartMateType.labelMono
                     )
                 }
 
@@ -100,9 +95,8 @@ fun StatusStrip(
                 ) {
                     Text(
                         text = "MODE:",
-                        color = Slate400,
-                        fontSize = 11.sp,
-                        fontFamily = SourceCodeProFamily
+                        color = TextTertiary,
+                        style = SmartMateType.labelMono
                     )
                     Spacer(modifier = Modifier.width(3.dp))
                     Text(
@@ -112,9 +106,7 @@ fun StatusStrip(
                             "STOPPED" -> StatusAmber
                             else -> PureWhite
                         },
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = SourceCodeProFamily
+                        style = SmartMateType.labelMono
                     )
                 }
 
@@ -131,10 +123,8 @@ fun StatusStrip(
                     ) {
                         Text(
                             text = "3D",
-                            color = Slate300,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = SourceCodeProFamily
+                            color = OutlineStrong,
+                            style = SmartMateType.labelMono
                         )
                     }
                 }
@@ -153,9 +143,8 @@ fun StatusStrip(
                     Spacer(modifier = Modifier.width(3.dp))
                     Text(
                         text = if (isLiveConnected) "LIVE" else "OFFLINE",
-                        color = if (isLiveConnected) Slate400 else StatusAmber,
-                        fontSize = 11.sp,
-                        fontFamily = SourceCodeProFamily
+                        color = if (isLiveConnected) TextTertiary else StatusAmber,
+                        style = SmartMateType.labelMono
                     )
                 }
             }
@@ -175,10 +164,7 @@ fun StatusStrip(
                     Text(
                         text = "REQ E-STOP",
                         color = PureWhite,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Black,
-                        fontFamily = SourceCodeProFamily,
-                        letterSpacing = 0.5.sp
+                        style = SmartMateType.labelMono
                     )
                 }
             }
@@ -186,9 +172,8 @@ fun StatusStrip(
 
         Text(
             text = "Last seen: ${robotStatus.last_seen ?: "unknown"}. ${safetyTelemetryContext(connectionState, isLiveConnected)}",
-            color = Slate400,
-            fontSize = 11.sp,
-            fontFamily = SourceCodeProFamily,
+            color = TextTertiary,
+            style = SmartMateType.labelMono,
             modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 6.dp)
         )
     }

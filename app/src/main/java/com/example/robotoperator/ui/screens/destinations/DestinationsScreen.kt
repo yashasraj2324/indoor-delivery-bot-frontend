@@ -27,11 +27,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.robotoperator.data.api.ApiClient
 import com.example.robotoperator.data.api.ApiErrorParser
 import com.example.robotoperator.data.model.CreateDestinationRequest
@@ -134,7 +131,7 @@ fun DestinationsScreen(
                 modifier = Modifier.testTag("add_destination_fab")
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 16.dp),
+                    modifier = Modifier.padding(horizontal = Spacing.lg),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
@@ -143,7 +140,7 @@ fun DestinationsScreen(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Add destination", fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    Text("Add destination", style = SmartMateType.labelLg)
                 }
             }
         },
@@ -153,9 +150,24 @@ fun DestinationsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(Spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(Radius.md))
+                    .background(ActionBlueSubtle)
+                    .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
+                    .padding(Spacing.md)
+            ) {
+                Text(
+                    text = "The rover replays a saved timed route. The app sends only the slot number.",
+                    style = SmartMateType.bodySm,
+                    color = TextSecondary
+                )
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -163,9 +175,7 @@ fun DestinationsScreen(
             ) {
                 Text(
                     text = "Destinations",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = SourceCodeProFamily,
+                    style = SmartMateType.labelMono,
                     color = TextSecondary
                 )
 
@@ -174,7 +184,7 @@ fun DestinationsScreen(
                         TextButton(
                             onClick = { showAddStop = true },
                             modifier = Modifier.testTag("add_stop_button")
-                        ) { Text("Add stop", fontSize = 12.sp) }
+                        ) { Text("Add stop", style = SmartMateType.labelMd) }
                         TextButton(
                             enabled = !syncingRoutes,
                             onClick = {
@@ -197,18 +207,18 @@ fun DestinationsScreen(
                                 }
                             }
                         ) {
-                            Text(if (syncingRoutes) "Syncing…" else "Sync routes", fontSize = 12.sp)
+                            Text(if (syncingRoutes) "Syncing…" else "Sync routes", style = SmartMateType.labelMd)
                         }
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Spacer(modifier = Modifier.width(Spacing.xs))
                     }
                     FilterChip(
                         selected = showOnlyHome,
                         onClick = { showOnlyHome = !showOnlyHome },
-                        label = { Text("Home only", fontSize = 12.sp) },
+                        label = { Text("Home only", style = SmartMateType.labelMd) },
                         shape = RoundedCornerShape(Radius.xs),
                         modifier = Modifier.heightIn(min = 48.dp)
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(Spacing.sm))
                     IconButton(
                         onClick = { loadDestinations() },
                         modifier = Modifier.size(48.dp)
@@ -230,13 +240,12 @@ fun DestinationsScreen(
                         .clip(RoundedCornerShape(Radius.xs))
                         .background(StatusRedBg)
                         .border(1.dp, StatusRedBorder, RoundedCornerShape(Radius.xs))
-                        .padding(10.dp)
+                        .padding(Spacing.md)
                 ) {
                     Text(
                         text = actionError!!,
                         color = StatusRed,
-                        fontSize = 12.sp,
-                        fontFamily = SourceCodeProFamily
+                        style = SmartMateType.monoSm
                     )
                 }
             }
@@ -244,9 +253,8 @@ fun DestinationsScreen(
             syncMessage?.let { message ->
                 Text(
                     text = message,
-                    color = if (message == "Routes synced") StatusGreen else StatusRed,
-                    fontSize = 12.sp,
-                    fontFamily = SourceCodeProFamily
+                    style = SmartMateType.monoSm,
+                    color = if (message == "Routes synced") StatusGreen else StatusRed
                 )
             }
 
@@ -258,7 +266,7 @@ fun DestinationsScreen(
                     ) {
                         Text(
                             text = "Loading destinations...",
-                            fontSize = 14.sp,
+                            style = SmartMateType.bodyMd,
                             color = TextSecondary
                         )
                     }
@@ -267,12 +275,12 @@ fun DestinationsScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(24.dp),
+                            .padding(Spacing.screen),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = if (showOnlyHome) "No home destinations found. Clear the filter to see all destinations." else "No destinations yet. Finish a mapping session, then add a named destination.",
-                            fontSize = 14.sp,
+                            style = SmartMateType.bodyMd,
                             color = TextSecondary
                         )
                     }
@@ -280,7 +288,7 @@ fun DestinationsScreen(
                 else -> {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(Spacing.sm)
                     ) {
                         item(key = "floor_plan") { FloorPlan(routeMaps) }
                         // Routes in slot order, each route's stops in the order the rover passes them.
@@ -290,9 +298,7 @@ fun DestinationsScreen(
                                 item(key = "route_header_$slot") {
                                     Text(
                                         text = "Route slot $slot - ${members.size} stops",
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        fontFamily = SourceCodeProFamily,
+                                        style = SmartMateType.labelMono,
                                         color = TextSecondary
                                     )
                                 }
@@ -309,11 +315,11 @@ fun DestinationsScreen(
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(14.dp)
+                                        .padding(Spacing.lg)
                                 ) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         // Slot badge: the rover route is
@@ -330,9 +336,8 @@ fun DestinationsScreen(
                                             ) {
                                                 Text(
                                                     text = slot.toString(),
-                                                    fontSize = 13.sp,
-                                                    fontFamily = SourceCodeProFamily,
-                                                    color = Slate800
+                                                    style = SmartMateType.monoSm,
+                                                    color = TextPrimary
                                                 )
                                             }
                                         }
@@ -340,8 +345,7 @@ fun DestinationsScreen(
                                             Row(verticalAlignment = Alignment.CenterVertically) {
                                                 Text(
                                                     text = dest.name,
-                                                    fontSize = 15.sp,
-                                                    fontWeight = FontWeight.SemiBold,
+                                                    style = SmartMateType.titleMd,
                                                     color = TextPrimary
                                                 )
                                                 if (dest.is_home) {
@@ -367,9 +371,8 @@ fun DestinationsScreen(
                                                 } else {
                                                     "Map: ${dest.map_id ?: "default"}"
                                                 },
-                                                fontSize = 12.sp,
-                                                color = TextSecondary,
-                                                fontFamily = SourceCodeProFamily
+                                                style = SmartMateType.monoSm,
+                                                color = TextSecondary
                                             )
                                         }
 
@@ -377,7 +380,7 @@ fun DestinationsScreen(
                                             TextButton(
                                                 onClick = { markerStop = dest },
                                                 modifier = Modifier.testTag("marker_button_${dest.id}")
-                                            ) { Text("Marker", fontSize = 12.sp) }
+                                            ) { Text("Marker", style = SmartMateType.labelMd) }
                                         }
                                         IconButton(
                                             onClick = {
@@ -405,26 +408,23 @@ fun DestinationsScreen(
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .background(SurfaceCanvas, RoundedCornerShape(Radius.xs))
-                                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                                                .padding(horizontal = Spacing.sm, vertical = Spacing.xs),
                                             horizontalArrangement = Arrangement.SpaceBetween
                                         ) {
                                             Text(
                                                 text = "x: ${"%.2f".format(dest.x)}m",
-                                                fontSize = 12.sp,
-                                                fontFamily = SourceCodeProFamily,
-                                                color = Slate700
+                                                style = SmartMateType.monoSm,
+                                                color = TextSecondary
                                             )
                                             Text(
                                                 text = "y: ${"%.2f".format(dest.y)}m",
-                                                fontSize = 12.sp,
-                                                fontFamily = SourceCodeProFamily,
-                                                color = Slate700
+                                                style = SmartMateType.monoSm,
+                                                color = TextSecondary
                                             )
                                             Text(
                                                 text = "θ: ${"%.2f".format(dest.theta)}rad",
-                                                fontSize = 12.sp,
-                                                fontFamily = SourceCodeProFamily,
-                                                color = Slate700
+                                                style = SmartMateType.monoSm,
+                                                color = TextSecondary
                                             )
                                         }
                                     }
@@ -479,8 +479,8 @@ fun DestinationsScreen(
                 onDismissRequest = { if (!saving) showAddDialog = false },
                 title = { Text("New Destination") },
                 text = {
-                    Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Pick the route slot the rover already has saved. The app sends only the slot number; the rover replays its own timed route.", style = MaterialTheme.typography.bodyMedium)
+                    Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        Text("Pick the route slot the rover already has saved. The app sends only the slot number; the rover replays its own timed route.", style = SmartMateType.bodyMd)
                         formError?.let { Text(it, color = StatusRed, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
                         OutlinedTextField(
                             value = addName,
@@ -493,10 +493,10 @@ fun DestinationsScreen(
                             shape = RoundedCornerShape(Radius.md),
                             modifier = Modifier.fillMaxWidth()
                         )
-                        Text("Robot: $roverName", style = MaterialTheme.typography.bodySmall)
-                        Text("Route slot", style = MaterialTheme.typography.titleSmall)
+                        Text("Robot: $roverName", style = SmartMateType.bodySm)
+                        Text("Route slot", style = SmartMateType.titleMd)
                         if (roverRobotId == null) {
-                            Text("No rover is registered. Sync the routes once the rover is online.", color = StatusRed, fontSize = 12.sp)
+                            Text("No rover is registered. Sync the routes once the rover is online.", color = StatusRed, style = SmartMateType.bodySm)
                         } else {
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 (0..4).forEach { slot ->
@@ -504,14 +504,14 @@ fun DestinationsScreen(
                                         selected = addRouteSlot == slot.toString(),
                                         enabled = !saving,
                                         onClick = { addRouteSlot = slot.toString() },
-                                        label = { Text("Slot $slot", fontSize = 12.sp) },
+                                        label = { Text("Slot $slot", style = SmartMateType.labelMd) },
                                         shape = RoundedCornerShape(Radius.xs)
                                     )
                                 }
                             }
                             Text(
                                 "The rover replays the timed route saved in this slot. The app sends only the slot number.",
-                                style = MaterialTheme.typography.bodySmall
+                                style = SmartMateType.bodySm
                             )
                         }
                         Row(
@@ -527,7 +527,7 @@ fun DestinationsScreen(
                                 colors = CheckboxDefaults.colors(checkedColor = ActionBlue)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Mark as Home Base", fontSize = 13.sp, color = Slate800)
+                            Text("Mark as Home Base", style = SmartMateType.bodyMd, color = TextPrimary)
                         }
                     }
                 },

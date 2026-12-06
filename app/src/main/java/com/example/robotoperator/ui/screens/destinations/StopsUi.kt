@@ -26,7 +26,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import com.example.robotoperator.data.api.ApiClient
 import com.example.robotoperator.data.api.ApiErrorParser
@@ -50,7 +49,7 @@ private val routeColors = listOf(
 fun FloorPlan(maps: List<RouteMap>, modifier: Modifier = Modifier) {
     val drawable = maps.filter { it.path.size >= 2 }
     if (drawable.isEmpty()) {
-        Text("No recorded routes to draw yet. Record a route, then sync routes.", fontSize = 12.sp, color = TextSecondary)
+        Text("No recorded routes to draw yet. Record a route, then sync routes.", style = SmartMateType.bodySm, color = TextSecondary)
         return
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -87,12 +86,12 @@ fun FloorPlan(maps: List<RouteMap>, modifier: Modifier = Modifier) {
                 Text(
                     "Slot ${map.route_slot} ${map.name}: " +
                         if (map.stops.isEmpty()) "no marker stops" else map.stops.joinToString(" > ") { "${it.name} (${it.room})" },
-                    fontSize = 11.sp,
-                    color = Slate700
+                    style = SmartMateType.monoSm,
+                    color = TextSecondary
                 )
             }
         }
-        Text("Dot filled = route end, ring = mid-route stop. Black dot = start. Distances are the rover's own dead reckoning.", fontSize = 10.sp, color = TextSecondary)
+        Text("Dot filled = route end, ring = mid-route stop. Black dot = start. Distances are the rover's own dead reckoning.", style = SmartMateType.bodySm, color = TextSecondary)
     }
 }
 
@@ -120,7 +119,7 @@ fun AddStopDialog(
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     "A stop is a marker room on a route. Print its marker, place it, then drive the rover past it while recording.",
-                    style = MaterialTheme.typography.bodyMedium
+                    style = SmartMateType.bodyMd
                 )
                 error?.let { Text(it, color = StatusRed) }
                 OutlinedTextField(
@@ -186,7 +185,7 @@ fun MarkerDialog(apiClient: ApiClient, stop: Destination, onDismiss: () -> Unit)
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     "Room ${stop.stop_room}. Print at full size (the ArUco square at least 12 cm), stick it flat at the stop where the rover's phone camera can see it.",
-                    style = MaterialTheme.typography.bodySmall
+                    style = SmartMateType.bodySm
                 )
                 when {
                     error != null -> Text(error!!, color = StatusRed)

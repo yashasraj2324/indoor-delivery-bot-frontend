@@ -13,9 +13,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.robotoperator.data.model.Pose
 import com.example.ui.theme.*
 import kotlin.math.cos
@@ -32,7 +30,7 @@ fun PosePlotCanvas(
             .fillMaxWidth()
             .background(PureWhite)
             .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
-            .padding(12.dp)
+            .padding(Spacing.md)
     ) {
         // Header info with coordinates & label
         Row(
@@ -43,26 +41,23 @@ fun PosePlotCanvas(
             Column {
                 Text(
                     text = "LIVE POSE 2D PLOT",
-                    fontSize = 11.sp,
-                    fontFamily = SourceCodeProFamily,
+                    style = SmartMateType.labelMono,
                     color = TextSecondary
                 )
                 Text(
                     text = "X: ${String.format("%.2f", currentPose.x)}m  Y: ${String.format("%.2f", currentPose.y)}m  θ: ${String.format("%.1f", Math.toDegrees(currentPose.theta))}°",
-                    fontSize = 13.sp,
-                    fontFamily = SourceCodeProFamily,
+                    style = SmartMateType.monoSm,
                     color = TextPrimary
                 )
             }
             Text(
                 text = "Trail: ${poseTrail.size} pts",
-                fontSize = 11.sp,
-                fontFamily = SourceCodeProFamily,
-                color = Slate400
+                style = SmartMateType.labelMono,
+                color = TextTertiary
             )
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Spacing.sm))
 
         // 2D Canvas
         Box(
@@ -106,13 +101,13 @@ fun PosePlotCanvas(
 
                 // Draw Axes (X and Y centered)
                 drawLine(
-                    color = Slate300,
+                    color = OutlineStrong,
                     start = Offset(0f, centerY),
                     end = Offset(canvasWidth, centerY),
                     strokeWidth = 1.5f
                 )
                 drawLine(
-                    color = Slate300,
+                    color = OutlineStrong,
                     start = Offset(centerX, 0f),
                     end = Offset(centerX, canvasHeight),
                     strokeWidth = 1.5f
@@ -179,14 +174,13 @@ fun PosePlotCanvas(
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(8.dp)
+                    .padding(Spacing.sm)
                     .background(PureWhite.copy(alpha = 0.85f), RoundedCornerShape(2.dp))
                     .padding(horizontal = 4.dp, vertical = 2.dp)
             ) {
                 Text(
                     text = "Scale: 1m grid",
-                    fontSize = 10.sp,
-                    fontFamily = SourceCodeProFamily,
+                    style = SmartMateType.labelMono,
                     color = TextSecondary
                 )
             }
@@ -195,14 +189,13 @@ fun PosePlotCanvas(
             Box(
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .padding(8.dp)
+                    .padding(Spacing.sm)
                     .background(PureWhite.copy(alpha = 0.85f), RoundedCornerShape(2.dp))
                     .padding(horizontal = 4.dp, vertical = 2.dp)
             ) {
                 Text(
                     text = "Trail since screen opened",
-                    fontSize = 10.sp,
-                    fontFamily = SourceCodeProFamily,
+                    style = SmartMateType.labelMono,
                     color = TextSecondary
                 )
             }

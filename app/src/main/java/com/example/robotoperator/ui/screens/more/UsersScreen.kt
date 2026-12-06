@@ -24,10 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.example.robotoperator.data.api.ApiClient
 import com.example.robotoperator.data.api.ApiErrorParser
@@ -98,9 +95,9 @@ fun UsersScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "User & Robot Access",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
+                        text = "Users & Robot Access",
+                        style = SmartMateType.headlineSm,
+                        color = TextPrimary
                     )
                 },
                 navigationIcon = {
@@ -157,9 +154,9 @@ fun UsersScreen(
                 shape = RoundedCornerShape(Radius.md),
                 modifier = Modifier.testTag("add_user_fab")
             ) {
-                Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.padding(horizontal = Spacing.lg), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     Icon(imageVector = Icons.Default.Add, contentDescription = null)
-                    Text("Add user", style = MaterialTheme.typography.labelLarge)
+                    Text("Add user", style = SmartMateType.labelLg)
                 }
             }
         },
@@ -176,17 +173,16 @@ fun UsersScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp)
+                        .padding(Spacing.screen)
                         .clip(RoundedCornerShape(Radius.xs))
                         .background(StatusRedBg)
                         .border(1.dp, StatusRedBorder, RoundedCornerShape(Radius.xs))
-                        .padding(10.dp)
+                        .padding(Spacing.md)
                 ) {
                     Text(
                         text = errorMessage!!,
                         color = StatusRed,
-                        fontSize = 12.sp,
-                        fontFamily = SourceCodeProFamily
+                        style = SmartMateType.monoSm
                     )
                 }
             }
@@ -194,37 +190,35 @@ fun UsersScreen(
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .padding(horizontal = Spacing.screen, vertical = Spacing.sm)
                     .testTag("robot_inventory_card"),
                 shape = RoundedCornerShape(Radius.md),
                 colors = CardDefaults.cardColors(containerColor = PureWhite)
             ) {
                 Column(
                     modifier = Modifier
-                        .padding(14.dp)
+                        .padding(Spacing.lg)
                         .heightIn(max = 240.dp)
                         .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(Spacing.sm)
                 ) {
                     Text(
                         "ROBOT INVENTORY",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = SourceCodeProFamily,
+                        style = SmartMateType.labelMono,
                         color = TextSecondary
                     )
                     Text(
                         "Provisioned robot records. Current connection and telemetry are shown on Dashboard.",
-                        fontSize = 11.sp,
+                        style = SmartMateType.bodySm,
                         color = TextSecondary
                     )
                     if (robots.isEmpty()) {
-                        Text("No robots provisioned yet.", fontSize = 13.sp, color = TextSecondary)
+                        Text("No robots provisioned yet.", style = SmartMateType.bodySm, color = TextSecondary)
                     } else {
                         robots.forEach { robot ->
-                            Column(modifier = Modifier.padding(top = 4.dp)) {
-                                Text(robot.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
-                                Text("ID: " + robot.id, fontSize = 11.sp, fontFamily = SourceCodeProFamily, color = TextSecondary)
+                            Column(modifier = Modifier.padding(top = Spacing.xs)) {
+                                Text(robot.name, style = SmartMateType.titleMd, color = TextPrimary)
+                                Text("ID: " + robot.id, style = SmartMateType.monoSm, color = TextSecondary)
                             }
                         }
                     }
@@ -252,7 +246,7 @@ fun UsersScreen(
                         Text(
                             text = "No users found or error loading accounts",
                             color = TextSecondary,
-                            style = MaterialTheme.typography.bodyMedium
+                            style = SmartMateType.bodyMd
                         )
                         Button(
                             onClick = { loadUsers() },
@@ -267,8 +261,8 @@ fun UsersScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .testTag("users_list"),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    contentPadding = PaddingValues(Spacing.screen),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.sm)
                 ) {
                     items(users, key = { it.id }) { user ->
                         Card(
@@ -283,21 +277,21 @@ fun UsersScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(14.dp),
+                                    .padding(Spacing.lg),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                horizontalArrangement = Arrangement.spacedBy(Spacing.md)
                             ) {
                                 Box(
                                     modifier = Modifier
                                         .size(40.dp)
                                         .clip(CircleShape)
-                                        .background(if (isAdministratorRole(user.role)) ActionBlueSubtle else Slate100),
+                                        .background(if (isAdministratorRole(user.role)) ActionBlueSubtle else SurfaceSubtle),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         imageVector = if (isAdministratorRole(user.role)) Icons.Default.AdminPanelSettings else Icons.Default.Person,
                                         contentDescription = null,
-                                        tint = if (isAdministratorRole(user.role)) ActionBlue else Slate600
+                                        tint = if (isAdministratorRole(user.role)) ActionBlue else TextSecondary
                                     )
                                 }
 
@@ -308,8 +302,7 @@ fun UsersScreen(
                                     ) {
                                         Text(
                                             text = user.name,
-                                            fontWeight = FontWeight.SemiBold,
-                                            fontSize = 15.sp,
+                                            style = SmartMateType.titleMd,
                                             color = TextPrimary
                                         )
                                         StatusBadge(status = user.role)
@@ -319,15 +312,15 @@ fun UsersScreen(
                                     }
                                     Text(
                                         text = user.email,
-                                        color = TextSecondary,
-                                        fontSize = 13.sp
+                                        style = SmartMateType.bodySm,
+                                        color = TextSecondary
                                     )
                                 }
 
                                 Icon(
                                     imageVector = Icons.Default.ChevronRight,
                                     contentDescription = "Manage user",
-                                    tint = Slate400
+                                    tint = TextTertiary
                                 )
                             }
                         }
@@ -441,7 +434,7 @@ fun UsersScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Role:", fontSize = 13.sp)
+                            Text("Role:", style = SmartMateType.bodyMd)
                             listOf("USER", "ADMIN", "SUPER_ADMIN").forEach { r ->
                                 FilterChip(
                                     selected = newRole == r,
@@ -571,19 +564,19 @@ fun UserDetailDialog(
 
     if (!confirmDeactivate) Dialog(onDismissRequest = { if (!isOperating) onDismiss() }) {
         Card(
-            shape = RoundedCornerShape(8.dp),
+            shape = RoundedCornerShape(Radius.md),
             colors = CardDefaults.cardColors(containerColor = PureWhite),
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = 500.dp)
-                .border(1.dp, BorderHairline, RoundedCornerShape(8.dp))
+                .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                    .padding(Spacing.xl),
+                verticalArrangement = Arrangement.spacedBy(Spacing.md)
             ) {
                 // Header
                 Row(
@@ -594,13 +587,12 @@ fun UserDetailDialog(
                     Column {
                         Text(
                             text = user.name,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
+                            style = SmartMateType.headlineSm,
                             color = TextPrimary
                         )
                         Text(
                             text = user.email,
-                            fontSize = 13.sp,
+                            style = SmartMateType.bodySm,
                             color = TextSecondary
                         )
                     }
@@ -616,13 +608,12 @@ fun UserDetailDialog(
                             .clip(RoundedCornerShape(Radius.xs))
                             .background(StatusRedBg)
                             .border(1.dp, StatusRedBorder, RoundedCornerShape(Radius.xs))
-                            .padding(8.dp)
+                            .padding(Spacing.sm)
                     ) {
                         Text(
                             text = detailError!!,
                             color = StatusRed,
-                            fontSize = 11.sp,
-                            fontFamily = SourceCodeProFamily
+                            style = SmartMateType.monoSm
                         )
                     }
                 }
@@ -632,9 +623,7 @@ fun UserDetailDialog(
                 // Role and Status Management
                 Text(
                     text = "ACCOUNT STATUS & ROLE",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = SourceCodeProFamily,
+                    style = SmartMateType.labelMono,
                     color = TextSecondary
                 )
 
@@ -643,7 +632,7 @@ fun UserDetailDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Role: ${user.role}", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                    Text("Role: ${user.role}", style = SmartMateType.bodyMd)
                     Button(
                         onClick = {
                             val newRole = if (isAdministratorRole(user.role)) "USER" else "ADMIN"
@@ -667,10 +656,10 @@ fun UserDetailDialog(
                         },
                         enabled = !isOperating,
                         shape = RoundedCornerShape(Radius.xs),
-                        colors = ButtonDefaults.buttonColors(containerColor = Slate100, contentColor = Slate900),
+                        colors = ButtonDefaults.buttonColors(containerColor = SurfaceSubtle, contentColor = TextPrimary),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                     ) {
-                        Text(if (isAdministratorRole(user.role)) "Demote to USER" else "Promote to ADMIN", fontSize = 12.sp)
+                        Text(if (isAdministratorRole(user.role)) "Demote to USER" else "Promote to ADMIN", style = SmartMateType.labelMd)
                     }
                 }
 
@@ -681,8 +670,7 @@ fun UserDetailDialog(
                 ) {
                     Text(
                         text = if (user.is_active) "Status: Active" else "Status: Deactivated",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium
+                        style = SmartMateType.bodyMd
                     )
                     OutlinedButton(
                         onClick = {
@@ -708,7 +696,7 @@ fun UserDetailDialog(
                         shape = RoundedCornerShape(Radius.xs),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                     ) {
-                        Text(if (user.is_active) "Deactivate" else "Activate", fontSize = 12.sp)
+                        Text(if (user.is_active) "Deactivate" else "Activate", style = SmartMateType.labelMd)
                     }
                 }
 
@@ -717,9 +705,7 @@ fun UserDetailDialog(
                 // Robot Access Management Section
                 Text(
                     text = "GRANTED ROBOT ACCESS",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = SourceCodeProFamily,
+                    style = SmartMateType.labelMono,
                     color = TextSecondary
                 )
 
@@ -730,32 +716,30 @@ fun UserDetailDialog(
                 } else if (grantedRobots.isEmpty()) {
                     Text(
                         text = "No robots currently granted to this user. User cannot dispatch deliveries.",
-                        fontSize = 12.sp,
+                        style = SmartMateType.bodySm,
                         color = TextSecondary
                     )
                 } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         grantedRobots.forEach { robot ->
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(Radius.xs))
-                                    .background(Slate100)
-                                    .padding(8.dp),
+                                    .background(SurfaceSubtle)
+                                    .padding(Spacing.sm),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                Column(modifier = Modifier.weight(1f).padding(end = Spacing.sm)) {
                                     Text(
                                         text = "Robot ${robot.robot_id.take(8)}",
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.SemiBold,
+                                        style = SmartMateType.titleMd,
                                         color = TextPrimary
                                     )
                                     Text(
                                         text = "ID: ${robot.robot_id} · granted ${robot.granted_at.take(10)}",
-                                        fontSize = 11.sp,
-                                        fontFamily = SourceCodeProFamily,
+                                        style = SmartMateType.monoSm,
                                         color = TextSecondary
                                     )
                                 }
@@ -782,7 +766,7 @@ fun UserDetailDialog(
                                     modifier = Modifier.testTag("revoke_robot_${robot.robot_id}"),
                                     colors = ButtonDefaults.textButtonColors(contentColor = StatusRed)
                                 ) {
-                                    Text("Revoke", fontSize = 12.sp)
+                                    Text("Revoke", style = SmartMateType.labelMd)
                                 }
                             }
                         }

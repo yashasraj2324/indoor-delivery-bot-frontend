@@ -21,10 +21,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.robotoperator.data.api.ApiClient
 import com.example.robotoperator.data.api.ApiErrorParser
 import com.example.robotoperator.data.model.Delivery
@@ -144,13 +142,13 @@ fun DeliveryDetailScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back",
-                            tint = Slate800
+                            tint = TextPrimary
                         )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = PureWhite,
-                    titleContentColor = Slate900
+                    titleContentColor = TextPrimary
                 )
             )
         },
@@ -528,7 +526,7 @@ fun DeliveryDetailScreen(
                                     Text(
                                         text = "${transition.from ?: "?"} → ${transition.to ?: "?"}",
                                         style = SmartMateType.labelMd,
-                                        color = Slate800
+                                        color = TextPrimary
                                     )
                                     val details = listOfNotNull(
                                         transition.timestamp,

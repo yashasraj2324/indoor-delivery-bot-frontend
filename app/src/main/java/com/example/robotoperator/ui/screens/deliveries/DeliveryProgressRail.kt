@@ -15,7 +15,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.robotoperator.data.model.Delivery
 import com.example.robotoperator.data.model.DeliveryStepState
 import com.example.robotoperator.data.model.deliverySteps
@@ -65,7 +64,7 @@ internal fun DeliveryProgressRail(
             ) {
                 Text(
                     text = step.label,
-                    style = SmartMateType.labelMono.copy(fontSize = 10.sp),
+                    style = SmartMateType.labelMono,
                     color = foreground
                 )
             }

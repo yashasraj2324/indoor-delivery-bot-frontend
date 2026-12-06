@@ -1,5 +1,6 @@
 package com.example.robotoperator.ui.components
 
+import com.example.ui.theme.SmartMateType
 import com.example.ui.theme.SourceCodeProFamily
 
 import android.graphics.PointF
@@ -28,11 +29,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.robotoperator.data.robot.RoverScene
 import kotlin.math.PI
 import kotlin.math.cos
@@ -197,13 +194,7 @@ private fun TwinHud(
     androidx.compose.material3.Text(
         text = text,
         modifier = modifier,
-        style = TextStyle(
-            fontSize = 10.sp,
-            lineHeight = 16.sp,
-            fontFamily = SourceCodeProFamily,
-            fontWeight = FontWeight.Medium,
-            color = TwinColors.Muted
-        ),
+        style = SmartMateType.labelMono.copy(color = TwinColors.Muted),
         textAlign = if (alignRight) androidx.compose.ui.text.style.TextAlign.End else androidx.compose.ui.text.style.TextAlign.Start
     )
 }

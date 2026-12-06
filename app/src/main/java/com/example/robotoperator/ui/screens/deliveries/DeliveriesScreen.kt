@@ -29,7 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.robotoperator.data.api.ApiClient
 import com.example.robotoperator.data.api.ApiErrorParser
 import com.example.robotoperator.data.model.CreateDeliveryRequest
@@ -349,10 +348,10 @@ fun DeliveriesScreen(
                 title = { Text("Create delivery") },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Choose a destination. A saved rover route already includes its pickup and drop-off timing; a map destination needs a matching pickup location on the same floor. This creates a request; dispatch is a separate action.", style = MaterialTheme.typography.bodyMedium)
+                        Text("Choose a destination. A saved rover route already includes its pickup and drop-off timing; a map destination needs a matching pickup location on the same floor. This creates a request; dispatch is a separate action.", style = SmartMateType.bodyMd)
                         createError?.let { Text(it, color = StatusRed, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
                         if (destinations.isEmpty()) {
-                            Text(errorMessage ?: "No destinations found. Create one in More > Destinations first.", fontSize = 12.sp, color = StatusRed)
+                            Text(errorMessage ?: "No destinations found. Create one in More > Destinations first.", style = SmartMateType.bodySm, color = StatusRed)
                             TextButton(enabled = !isLoading, onClick = { loadData() }) { Text("Reload destinations") }
                         } else {
                             DeliveryLocationSelection(
@@ -446,7 +445,7 @@ fun DeliveriesScreen(
                                 DeliveryAction.CONFIRM_PICKUP -> "Record the hand-over. The recipient normally verifies the parcel with the code shown on the rover."
                                 DeliveryAction.CANCEL -> "This requests cancellation. It does not confirm the rover has physically stopped."
                             },
-                            style = MaterialTheme.typography.bodyMedium
+                            style = SmartMateType.bodyMd
                         )
                         actionError?.let {
                             Text(

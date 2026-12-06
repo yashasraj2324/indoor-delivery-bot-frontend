@@ -1,6 +1,9 @@
 package com.example.robotoperator.ui.screens.console
 
 import com.example.ui.theme.Radius
+import com.example.ui.theme.SmartMateType
+import com.example.ui.theme.Spacing
+import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.ui.theme.SourceCodeProFamily
 
@@ -50,11 +53,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.robotoperator.data.api.ApiClient
 import com.example.robotoperator.data.api.ApiErrorParser
 import com.example.robotoperator.data.model.DriveRequest
@@ -71,8 +71,6 @@ import com.example.robotoperator.ui.components.StatusBadge
 import com.example.ui.theme.ActionBlue
 import com.example.ui.theme.BorderHairline
 import com.example.ui.theme.PureWhite
-import com.example.ui.theme.Slate500
-import com.example.ui.theme.Slate800
 import com.example.ui.theme.StatusAmber
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.StatusRed
@@ -150,14 +148,12 @@ fun RoverConsoleScreen(
                     Column {
                         Text(
                             text = "ROVER 3D CONSOLE",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = SourceCodeProFamily,
-                            color = Slate800
+                            style = SmartMateType.labelMono,
+                            color = TextPrimary
                         )
                         Text(
                             text = "Live rover twin · the rover's own report",
-                            fontSize = 11.sp,
+                            style = SmartMateType.bodySm,
                             color = TextSecondary
                         )
                     }
@@ -191,8 +187,8 @@ fun RoverConsoleScreen(
                 .padding(padding)
                 .background(SurfaceCanvas)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(Spacing.screen),
+            verticalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
             // The 3D twin.
             Box(
@@ -215,7 +211,7 @@ fun RoverConsoleScreen(
                     },
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(8.dp)
+                        .padding(Spacing.sm)
                 )
             }
 
@@ -226,22 +222,20 @@ fun RoverConsoleScreen(
                     .clip(RoundedCornerShape(Radius.md))
                     .background(PureWhite)
                     .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(Spacing.lg),
+                verticalArrangement = Arrangement.spacedBy(Spacing.sm)
             ) {
                 Text(
                     text = "ROVER LINK",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = SourceCodeProFamily,
+                    style = SmartMateType.labelMono,
                     color = TextSecondary
                 )
                 Text(
                     text = "The rover runs its own access point. Put the phone on the SMART-MATE network to read it directly.",
-                    fontSize = 11.sp,
+                    style = SmartMateType.bodySm,
                     color = TextSecondary
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     OutlinedTextField(
                         value = roverIp,
                         onValueChange = { roverIp = it.trim() },
@@ -261,7 +255,7 @@ fun RoverConsoleScreen(
                         modifier = Modifier.width(96.dp).testTag("rover_port_field")
                     )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     Button(
                         onClick = {
                             val port = roverPort.toIntOrNull() ?: 80
@@ -274,7 +268,7 @@ fun RoverConsoleScreen(
                         shape = RoundedCornerShape(Radius.md),
                         colors = ButtonDefaults.buttonColors(containerColor = ActionBlue),
                         modifier = Modifier.weight(1f).testTag("rover_link_save")
-                    ) { Text("Use this address", fontSize = 13.sp) }
+                    ) { Text("Use this address", style = SmartMateType.labelMd) }
                     OutlinedButton(
                         onClick = {
                             busy = true
@@ -300,13 +294,13 @@ fun RoverConsoleScreen(
                         enabled = !busy,
                         shape = RoundedCornerShape(Radius.md),
                         modifier = Modifier.weight(1f).testTag("rover_link_backend")
-                    ) { Text("Point backend here", fontSize = 13.sp) }
+                    ) { Text("Point backend here", style = SmartMateType.labelMd) }
                 }
                 linkMessage?.let {
-                    Text(it, fontSize = 11.sp, fontFamily = SourceCodeProFamily, color = StatusGreen)
+                    Text(it, style = SmartMateType.monoSm, color = StatusGreen)
                 }
                 linkError?.let {
-                    Text(it, fontSize = 11.sp, fontFamily = SourceCodeProFamily, color = StatusRed)
+                    Text(it, style = SmartMateType.monoSm, color = StatusRed)
                 }
             }
 
@@ -317,19 +311,17 @@ fun RoverConsoleScreen(
                     .clip(RoundedCornerShape(Radius.md))
                     .background(PureWhite)
                     .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(Spacing.lg),
+                verticalArrangement = Arrangement.spacedBy(Spacing.sm)
             ) {
                 Text(
                     text = "MANUAL DRIVE",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = SourceCodeProFamily,
+                    style = SmartMateType.labelMono,
                     color = TextSecondary
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     OutlinedButton(
@@ -365,8 +357,7 @@ fun RoverConsoleScreen(
                 }
                 Text(
                     text = "MOTOR PWM  $speed",
-                    fontSize = 11.sp,
-                    fontFamily = SourceCodeProFamily,
+                    style = SmartMateType.labelMono,
                     color = TextSecondary
                 )
                 Slider(
@@ -388,7 +379,7 @@ fun RoverConsoleScreen(
                 )
                 Text(
                     text = "Every command goes through the backend so it is written to the audit log. The rover drives itself for a delivery.",
-                    fontSize = 11.sp,
+                    style = SmartMateType.bodySm,
                     color = TextSecondary
                 )
             }
@@ -418,14 +409,12 @@ fun RoverConsoleScreen(
             ) {
                 Text(
                     "EMERGENCY STOP",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Black,
-                    fontFamily = SourceCodeProFamily
+                    style = SmartMateType.labelEstop
                 )
             }
             Text(
                 text = "A stop request is sent to the rover. It does not confirm the motors stopped.",
-                fontSize = 11.sp,
+                style = SmartMateType.bodySm,
                 color = StatusAmber
             )
 

@@ -21,10 +21,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.robotoperator.data.api.ApiClient
 import com.example.robotoperator.data.api.ApiErrorParser
 import com.example.robotoperator.data.model.normalizedConnectionState
@@ -219,7 +217,7 @@ fun DashboardScreen(
                 TelemetryTile(
                     label = "FRONT",
                     value = front?.let { "${it.toInt()} cm" } ?: "--",
-                    valueColor = if (frontIsClose) StatusAmber else Slate900,
+                    valueColor = if (frontIsClose) StatusAmber else TextPrimary,
                     modifier = Modifier.weight(1f)
                 )
                 TelemetryTile(
@@ -384,7 +382,7 @@ private fun TelemetryTile(
     label: String,
     value: String,
     modifier: Modifier = Modifier,
-    valueColor: Color = Slate900
+    valueColor: Color = TextPrimary
 ) {
     Column(
         modifier = modifier

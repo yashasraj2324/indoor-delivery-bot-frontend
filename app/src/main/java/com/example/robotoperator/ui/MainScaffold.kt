@@ -37,7 +37,7 @@ import com.example.robotoperator.ui.screens.console.RoverConsoleScreen
 import com.example.robotoperator.ui.screens.console.TwinScreen
 import com.example.ui.theme.ActionBlue
 import com.example.ui.theme.PureWhite
-import com.example.ui.theme.Slate600
+import com.example.ui.theme.TextSecondary
 import com.example.ui.theme.StatusRed
 import kotlinx.coroutines.launch
 
@@ -221,8 +221,8 @@ fun MainScaffold(
                                 selectedIconColor = ActionBlue,
                                 selectedTextColor = ActionBlue,
                                 indicatorColor = PureWhite,
-                                unselectedIconColor = Slate600,
-                                unselectedTextColor = Slate600
+                                unselectedIconColor = TextSecondary,
+                                unselectedTextColor = TextSecondary
                             ),
                             modifier = Modifier.testTag(tab.tag)
                         )

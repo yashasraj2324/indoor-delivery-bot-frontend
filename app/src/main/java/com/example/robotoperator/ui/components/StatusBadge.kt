@@ -38,7 +38,7 @@ fun StatusBadge(
             Triple(StatusRedBg, OnDangerContainer, StatusRed)
 
         else ->
-            Triple(StatusGreyBg, Slate700, StatusGrey)
+            Triple(StatusGreyBg, TextSecondary, StatusGrey)
     }
 
     val shape = RoundedCornerShape(Radius.xs)
