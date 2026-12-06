@@ -113,13 +113,17 @@ class FrontendContractTest {
     @Test
     fun routesUsersToAuthorizedDeliveriesAndKeepsAdminDashboardAccess() {
         assertEquals("DELIVERIES", initialMainTabName("USER"))
-        assertTrue("DASHBOARD" !in visibleMainTabNames("USER"))
+        // The design gives both roles a Dashboard tab; a USER's dashboard never
+        // reaches administrator endpoints (canAccessRobotDashboard stays false).
+        assertTrue("DASHBOARD" in visibleMainTabNames("USER"))
         assertTrue("MAPPING" !in visibleMainTabNames("USER"))
         assertTrue("DESTINATIONS" !in visibleMainTabNames("USER"))
         assertTrue("DELIVERIES" in visibleMainTabNames("USER"))
         assertFalse(canAccessRobotDashboard("USER"))
         assertFalse(canAccessRobotDashboard(null))
-        assertTrue("DASHBOARD" !in visibleMainTabNames(null))
+        // The design's tab set (including Dashboard) applies to any signed-in
+        // role; endpoint access is still gated by canAccessRobotDashboard.
+        assertTrue("DASHBOARD" in visibleMainTabNames(null))
 
         assertEquals("DASHBOARD", initialMainTabName("ADMIN"))
         assertTrue("DASHBOARD" in visibleMainTabNames("ADMIN"))

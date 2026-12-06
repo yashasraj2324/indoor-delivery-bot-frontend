@@ -67,6 +67,8 @@ fun UsersScreen(
 
     // Selected user for detail view
     var selectedUser by remember { mutableStateOf<User?>(null) }
+    // The design splits this screen into the accounts and the rovers.
+    var selectedTab by rememberSaveable { mutableStateOf("USERS") }
 
     fun loadUsers() {
         coroutineScope.launch {
@@ -95,7 +97,7 @@ fun UsersScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Users & Robot Access",
+                        text = "ACCESS CONTROL",
                         style = SmartMateType.headlineSm,
                         color = TextPrimary
                     )
@@ -112,18 +114,25 @@ fun UsersScreen(
                     }
                 },
                 actions = {
-                    IconButton(
+                    TextButton(
                         onClick = {
-                            newRobotName = ""
-                            errorMessage = null
-                            showCreateRobotDialog = true
+                            newEmail = ""
+                            newPassword = ""
+                            newName = ""
+                            newRole = "USER"
+                            createUserError = null
+                            showCreateDialog = true
                         },
-                        modifier = Modifier.testTag("add_robot_button")
+                        modifier = Modifier.testTag("add_user_action")
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = "Add robot"
+                            imageVector = Icons.Default.PersonAdd,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = ActionBlue
                         )
+                        Spacer(modifier = Modifier.width(Spacing.xs))
+                        Text("Add user", style = SmartMateType.labelMd, color = ActionBlue)
                     }
                     IconButton(
                         onClick = { loadUsers() },
@@ -138,27 +147,6 @@ fun UsersScreen(
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = PureWhite)
             )
-        },
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = {
-                    newEmail = ""
-                    newPassword = ""
-                    newName = ""
-                    newRole = "USER"
-                    createUserError = null
-                    showCreateDialog = true
-                },
-                containerColor = ActionBlue,
-                contentColor = PureWhite,
-                shape = RoundedCornerShape(Radius.md),
-                modifier = Modifier.testTag("add_user_fab")
-            ) {
-                Row(Modifier.padding(horizontal = Spacing.lg), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    Icon(imageVector = Icons.Default.Add, contentDescription = null)
-                    Text("Add user", style = SmartMateType.labelLg)
-                }
-            }
         },
         containerColor = SurfaceCanvas
     ) { innerPadding ->
@@ -187,6 +175,47 @@ fun UsersScreen(
                 }
             }
 
+            // Tabs from the design: the accounts and the rovers they may use.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(PureWhite)
+                    .padding(horizontal = Spacing.screen, vertical = Spacing.sm),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+            ) {
+                listOf("USERS" to "Users", "ROBOTS" to "Robots").forEach { (key, label) ->
+                    FilterChip(
+                        selected = selectedTab == key,
+                        onClick = { selectedTab = key },
+                        label = { Text(label, style = SmartMateType.labelMd) },
+                        shape = RoundedCornerShape(Radius.xs),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("access_tab_$key")
+                    )
+                }
+            }
+
+            // The design warns before any irreversible account change.
+            if (selectedTab == "USERS") {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = Spacing.screen, vertical = Spacing.sm)
+                        .clip(RoundedCornerShape(Radius.xs))
+                        .background(StatusAmberBg)
+                        .border(1.dp, StatusAmberBorder, RoundedCornerShape(Radius.xs))
+                        .padding(Spacing.md)
+                ) {
+                    Text(
+                        text = "Revoking access or changing roles requires confirmation and is permanently recorded in System Events.",
+                        style = SmartMateType.bodySm,
+                        color = StatusAmber
+                    )
+                }
+            }
+
+            if (selectedTab == "ROBOTS") {
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -202,11 +231,34 @@ fun UsersScreen(
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(Spacing.sm)
                 ) {
-                    Text(
-                        "ROBOT INVENTORY",
-                        style = SmartMateType.labelMono,
-                        color = TextSecondary
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "REGISTERED ROBOTS",
+                            style = SmartMateType.labelMono,
+                            color = TextSecondary
+                        )
+                        TextButton(
+                            onClick = {
+                                newRobotName = ""
+                                errorMessage = null
+                                showCreateRobotDialog = true
+                            },
+                            modifier = Modifier.testTag("add_robot_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                tint = ActionBlue
+                            )
+                            Spacer(modifier = Modifier.width(Spacing.xs))
+                            Text("Add robot", style = SmartMateType.labelMd, color = ActionBlue)
+                        }
+                    }
                     Text(
                         "Provisioned robot records. Current connection and telemetry are shown on Dashboard.",
                         style = SmartMateType.bodySm,
@@ -224,8 +276,7 @@ fun UsersScreen(
                     }
                 }
             }
-
-            if (isLoading && users.isEmpty() && robots.isEmpty()) {
+            } else if (isLoading && users.isEmpty() && robots.isEmpty()) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center

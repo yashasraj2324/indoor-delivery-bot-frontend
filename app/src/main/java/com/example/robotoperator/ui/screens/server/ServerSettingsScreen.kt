@@ -11,6 +11,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Error
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -62,7 +63,7 @@ fun ServerSettingsScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Server Settings",
+                        text = "SERVER SETTINGS",
                         style = SmartMateType.headlineSm,
                         color = TextPrimary
                     )
@@ -111,9 +112,9 @@ fun ServerSettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(Spacing.md)
                 ) {
                     Text(
-                        text = "Backend Environment",
-                        style = SmartMateType.titleMd,
-                        color = TextPrimary
+                        text = "ENVIRONMENT",
+                        style = SmartMateType.labelMono,
+                        color = TextSecondary
                     )
 
                     Text(
@@ -149,6 +150,12 @@ fun ServerSettingsScreen(
                             color = TextSecondary
                         )
                     }
+
+                    Text(
+                        text = "Backend endpoint URL",
+                        style = SmartMateType.labelMd,
+                        color = TextPrimary
+                    )
 
                     OutlinedTextField(
                         value = urlInput,
@@ -213,11 +220,24 @@ fun ServerSettingsScreen(
                     }
 
                     if (!allowEndpointChanges) {
-                        Text(
-                            text = "Sign out before changing backend environments. This prevents an authenticated session from being sent to a different server.",
-                            color = StatusAmber,
-                            style = SmartMateType.bodySm
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Lock,
+                                contentDescription = null,
+                                tint = StatusAmber,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "Changing the endpoint while signed in is disabled. Sign out first to switch servers.",
+                                color = StatusAmber,
+                                style = SmartMateType.bodySm,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                     }
 
                     OutlinedButton(
@@ -293,24 +313,44 @@ fun ServerSettingsScreen(
                 }
             }
 
-            Button(
-                onClick = {
-                    val environment = selectedEnvironment ?: return@Button
-                    settingsStore.saveEndpoint(environment, urlInput)
-                    onSaved()
-                },
-                enabled = allowEndpointChanges && normalizedEndpoint != null,
-                shape = RoundedCornerShape(Radius.md),
-                colors = ButtonDefaults.buttonColors(containerColor = ActionBlue),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .defaultMinSize(minHeight = 48.dp)
-                    .testTag("save_server_button")
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
             ) {
-                Text(
-                    text = "Save & Continue",
-                    style = SmartMateType.labelLg
-                )
+                OutlinedButton(
+                    onClick = {
+                        selectedEnvironment = null
+                        urlInput = ""
+                        testResult = null
+                    },
+                    enabled = allowEndpointChanges && !isTesting,
+                    shape = RoundedCornerShape(Radius.md),
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("clear_server_button")
+                ) {
+                    Text("Clear", style = SmartMateType.labelLg, color = ActionBlue)
+                }
+                Button(
+                    onClick = {
+                        val environment = selectedEnvironment ?: return@Button
+                        settingsStore.saveEndpoint(environment, urlInput)
+                        onSaved()
+                    },
+                    enabled = allowEndpointChanges && normalizedEndpoint != null,
+                    shape = RoundedCornerShape(Radius.md),
+                    colors = ButtonDefaults.buttonColors(containerColor = ActionBlue),
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("save_server_button")
+                ) {
+                    Text(
+                        text = "Save",
+                        style = SmartMateType.labelLg
+                    )
+                }
             }
         }
     }

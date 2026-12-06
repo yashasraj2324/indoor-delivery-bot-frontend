@@ -174,7 +174,7 @@ fun DestinationsScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Destinations",
+                    text = "SAVED ROUTE SLOTS (0–4)",
                     style = SmartMateType.labelMono,
                     color = TextSecondary
                 )

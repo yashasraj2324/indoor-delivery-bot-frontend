@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -23,6 +24,7 @@ import com.example.robotoperator.data.model.DeliveryAction
 import com.example.robotoperator.data.model.deliveryActionLabel
 import com.example.robotoperator.data.model.nextDeliveryAction
 import com.example.robotoperator.data.model.nextStepHint
+import com.example.robotoperator.data.model.deliveryLifecycleIndex
 import kotlinx.coroutines.CancellationException
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +37,7 @@ import com.example.robotoperator.data.model.CreateDeliveryRequest
 import com.example.robotoperator.data.model.Delivery
 import com.example.robotoperator.data.model.Destination
 import com.example.robotoperator.data.model.isAdministratorRole
+import com.example.robotoperator.data.model.isDeliveryActionVisible
 import com.example.robotoperator.data.model.isValidDeliveryRoute
 import com.example.robotoperator.data.prefs.ServerSettingsStore
 import com.example.robotoperator.state.AuthManager
@@ -65,14 +68,26 @@ fun DeliveriesScreen(
     var selectedSourceId by rememberSaveable { mutableStateOf<String?>(null) }
 
     var search by rememberSaveable { mutableStateOf("") }
+    var statusFilter by rememberSaveable { mutableStateOf("ACTIVE") }
     var destinationSearch by rememberSaveable { mutableStateOf("") }
     var createError by remember { mutableStateOf<String?>(null) }
     var pendingAction by remember { mutableStateOf<Pair<DeliveryAction, String>?>(null) }
     var isExecutingAction by remember { mutableStateOf(false) }
     var actionError by remember { mutableStateOf<String?>(null) }
-    val filteredDeliveries = deliveries.filter { search.isBlank() ||
+    val searchFiltered = deliveries.filter { search.isBlank() ||
         it.id.contains(search, true) || it.destination_name.orEmpty().contains(search, true) || it.source_name.orEmpty().contains(search, true) ||
         (if (isDeliveryLifecycleComplete(it)) "Completed" else it.status).contains(search, true) }
+    // The design's segmented filter: what still needs the operator, what is
+    // finished, and everything the backend has recorded.
+    val filteredDeliveries = searchFiltered.filter {
+        when (statusFilter) {
+            "ACTIVE" -> !isDeliveryLifecycleComplete(it)
+            "COMPLETED" -> isDeliveryLifecycleComplete(it)
+            else -> true
+        }
+    }
+    val activeCount = searchFiltered.count { !isDeliveryLifecycleComplete(it) }
+    val completedCount = searchFiltered.size - activeCount
     val robotStatus by stateHolder.robotStatus.collectAsState()
     val currentUser by authManager.currentUser.collectAsState()
     val isAdmin = isAdministratorRole(currentUser?.role)
@@ -112,34 +127,6 @@ fun DeliveriesScreen(
     }
 
     Scaffold(
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = {
-                    selectedDestinationId = null
-                    selectedSourceId = null
-                    destinationSearch = ""
-                    createError = null
-                    showCreateDialog = true
-                },
-                containerColor = ActionBlue,
-                contentColor = PureWhite,
-                shape = RoundedCornerShape(Radius.sm),
-                modifier = Modifier.testTag("create_delivery_fab")
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = Spacing.lg),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = "New Delivery",
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(Spacing.xs))
-                    Text("New delivery", style = SmartMateType.labelLg)
-                }
-            }
-        },
         containerColor = SurfaceCanvas
     ) { innerPadding ->
         Column(
@@ -155,20 +142,64 @@ fun DeliveriesScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = if (isAdmin) "Deliveries" else "My deliveries",
-                    style = SmartMateType.labelMono,
-                    color = TextSecondary
+                    text = if (isAdmin) "DELIVERIES" else "MY DELIVERIES",
+                    style = SmartMateType.headlineSm,
+                    color = TextPrimary
                 )
-                IconButton(
-                    onClick = { loadData() },
-                    enabled = !isLoading,
-                    modifier = Modifier.size(48.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Refresh,
-                        contentDescription = "Refresh",
-                        tint = TextSecondary,
-                        modifier = Modifier.size(18.dp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(
+                        onClick = {
+                            selectedDestinationId = null
+                            selectedSourceId = null
+                            destinationSearch = ""
+                            createError = null
+                            showCreateDialog = true
+                        },
+                        modifier = Modifier.testTag("new_delivery_action")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = ActionBlue
+                        )
+                        Spacer(modifier = Modifier.width(Spacing.xs))
+                        Text("New delivery", style = SmartMateType.labelMd, color = ActionBlue)
+                    }
+                    IconButton(
+                        onClick = { loadData() },
+                        enabled = !isLoading,
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = "Refresh",
+                            tint = TextSecondary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+
+            // Segmented status filter from the design: what still needs the
+            // operator, what is finished, and everything on record.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+            ) {
+                listOf(
+                    "ACTIVE" to "Active ($activeCount)",
+                    "COMPLETED" to "Completed",
+                    "ALL" to "All"
+                ).forEach { (key, label) ->
+                    FilterChip(
+                        selected = statusFilter == key,
+                        onClick = { statusFilter = key },
+                        label = { Text(label, style = SmartMateType.labelMd) },
+                        shape = RoundedCornerShape(Radius.xs),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("delivery_filter_$key")
                     )
                 }
             }
@@ -192,6 +223,51 @@ fun DeliveriesScreen(
 
             OutlinedTextField(value = search, onValueChange = { search = it }, label = { Text("Search pickup, destination, status or ID") }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("delivery_search"))
             if (!isAdmin) Text("Use New delivery to choose pickup and destination. An operator dispatches the robot.", style = SmartMateType.bodySm, color = TextSecondary)
+
+            // The design's receipt card. The backend has no verification
+            // endpoint, so this renders as guidance only — it never claims a
+            // verification was submitted or accepted.
+            if (!isAdmin) {
+                Card(
+                    shape = RoundedCornerShape(Radius.md),
+                    colors = CardDefaults.cardColors(containerColor = PureWhite),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
+                        .testTag("receipt_verification_card")
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(Spacing.md),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.QrCodeScanner,
+                                contentDescription = null,
+                                tint = TextSecondary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = "Scan QR code to verify",
+                                style = SmartMateType.titleMd,
+                                color = TextPrimary
+                            )
+                        }
+                        Text(
+                            text = "The recipient confirms the hand-over with the code shown on the rover. " +
+                                "Verification is recorded by the backend; this app does not submit receipt codes.",
+                            style = SmartMateType.bodySm,
+                            color = TextSecondary
+                        )
+                    }
+                }
+            }
+
             if (errorMessage != null) TextButton(onClick = { loadData() }) { Text("Retry") }
             when {
                 isLoading -> {
@@ -214,7 +290,11 @@ fun DeliveriesScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = if (errorMessage != null) "Deliveries could not be loaded. Tap Retry to try again." else if (search.isNotBlank()) "No matching deliveries. Try a different search." else if (isAdmin) "No deliveries yet. Create a delivery to choose its destination." else "No deliveries assigned to your account yet.",
+                            text = if (errorMessage != null) "Deliveries could not be loaded. Tap Retry to try again." else if (search.isNotBlank()) "No matching deliveries. Try a different search." else when (statusFilter) {
+                                "ACTIVE" -> "No deliveries waiting on an action."
+                                "COMPLETED" -> "No completed deliveries yet."
+                                else -> if (isAdmin) "No deliveries yet. Create a delivery to choose its destination." else "No deliveries assigned to your account yet."
+                            },
                             style = SmartMateType.bodyMd,
                             color = TextSecondary
                         )
@@ -242,7 +322,7 @@ fun DeliveriesScreen(
                                         .padding(Spacing.lg),
                                     verticalArrangement = Arrangement.spacedBy(Spacing.sm)
                                 ) {
-                                    // Status, destination and id on one line.
+                                    // Status and the delivery reference on one line.
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         verticalAlignment = Alignment.CenterVertically
@@ -250,19 +330,37 @@ fun DeliveriesScreen(
                                         StatusBadge(
                                             status = if (isDeliveryLifecycleComplete(delivery)) "COMPLETED" else delivery.status
                                         )
-                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Spacer(modifier = Modifier.width(Spacing.sm))
                                         Text(
-                                            text = delivery.destination_name
-                                                ?: delivery.source_name
-                                                ?: "Delivery ${delivery.id.take(8)}",
-                                            modifier = Modifier.weight(1f),
-                                            style = SmartMateType.titleMd,
-                                            color = TextPrimary,
+                                            text = "${delivery.id.take(8).uppercase()} · ${formatDeliveryTime(delivery.created_at)}",
+                                            style = SmartMateType.monoSm,
+                                            color = TextSecondary,
                                             maxLines = 1
                                         )
+                                    }
+
+                                    Text(
+                                        text = listOf(delivery.source_name, delivery.destination_name)
+                                            .filterNot { it.isNullOrBlank() }
+                                            .joinToString(" → ")
+                                            .ifBlank { "Delivery ${delivery.id.take(8)}" },
+                                        style = SmartMateType.titleMd,
+                                        color = TextPrimary
+                                    )
+
+                                    // The saved route slot the rover replays, when the
+                                    // backend has one on record for this destination.
+                                    val routeSlot = destinations.firstOrNull { it.id == delivery.destination_id }
+                                        ?.route_slot
+                                    val slotLine = routeSlot?.let { "Route Slot %02d".format(it) }
+                                    val recipient = delivery.recipient_name
+                                    if (slotLine != null || !recipient.isNullOrBlank()) {
                                         Text(
-                                            text = "#${delivery.id.take(8)}",
-                                            style = SmartMateType.monoSm,
+                                            text = listOf(
+                                                slotLine,
+                                                recipient?.takeIf { it.isNotBlank() }?.let { "Recipient: $it" }
+                                            ).filterNotNull().joinToString(" · "),
+                                            style = SmartMateType.bodySm,
                                             color = TextSecondary
                                         )
                                     }
@@ -276,42 +374,35 @@ fun DeliveriesScreen(
                                         )
                                     }
 
-                                    // Pickup and rover in monospace.
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(16.dp)
-                                    ) {
-                                        delivery.source_name?.let { source ->
-                                            Text(
-                                                text = "PICKUP  $source",
-                                                style = SmartMateType.monoSm,
-                                                color = TextSecondary,
-                                                maxLines = 1
-                                            )
-                                        }
-                                        Text(
-                                            text = "ROVER  ${robotStatus.name.ifBlank { delivery.robot_id.orEmpty() }}",
-                                            style = SmartMateType.monoSm,
-                                            color = TextSecondary,
-                                            maxLines = 1
-                                        )
-                                    }
+                                    Text(
+                                        text = "ROVER  ${robotStatus.name.ifBlank { delivery.robot_id.orEmpty() }}",
+                                        style = SmartMateType.monoSm,
+                                        color = TextTertiary,
+                                        maxLines = 1
+                                    )
 
                                     DeliveryProgressRail(delivery)
 
                                     nextStepHint(delivery)?.let { hint ->
+                                        val stepNo = deliveryLifecycleIndex(delivery) + 1
                                         Text(
-                                            text = hint,
+                                            text = "Step $stepNo/8 · $hint",
                                             style = SmartMateType.bodySm,
                                             color = TextSecondary
                                         )
                                     }
 
                                     // Exactly one action per card, and only
-                                    // when the delivery is waiting for it.
-                                    if (nextAction != null && isAdmin) {
+                                    // when the delivery is waiting for it. The
+                                    // backend decides what this role may do, so
+                                    // a user who must confirm a pickup sees the
+                                    // same action the detail screen offers.
+                                    val visibleAction = nextAction?.takeIf {
+                                        isDeliveryActionVisible(currentUser?.role, it)
+                                    }
+                                    if (visibleAction != null) {
                                         Button(
-                                            onClick = { pendingAction = nextAction to delivery.id },
+                                            onClick = { pendingAction = visibleAction to delivery.id },
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .heightIn(min = 48.dp)
@@ -320,8 +411,25 @@ fun DeliveriesScreen(
                                             colors = ButtonDefaults.buttonColors(containerColor = ActionBlue)
                                         ) {
                                             Text(
-                                                deliveryActionLabel(nextAction),
+                                                deliveryActionLabel(visibleAction),
                                                 style = SmartMateType.labelLg
+                                            )
+                                        }
+                                    } else if (!isAdmin) {
+                                        // The design's user card: every delivery
+                                        // opens its detail from here.
+                                        OutlinedButton(
+                                            onClick = { onSelectDelivery(delivery.id) },
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = 48.dp)
+                                                .testTag("delivery_status_${delivery.id}"),
+                                            shape = RoundedCornerShape(Radius.sm)
+                                        ) {
+                                            Text(
+                                                "Check status",
+                                                style = SmartMateType.labelLg,
+                                                color = ActionBlue
                                             )
                                         }
                                     } else if (nextAction == null && !isDeliveryLifecycleComplete(delivery)) {
@@ -492,4 +600,11 @@ fun DeliveriesScreen(
             )
         }
     }
+}
+
+/** "09:12" from the backend's ISO timestamp, so cards read like the design. */
+private fun formatDeliveryTime(raw: String?): String {
+    if (raw.isNullOrBlank()) return "--:--"
+    val time = raw.substringAfter('T', "").takeIf { it.isNotBlank() }
+    return (time ?: raw).take(5)
 }

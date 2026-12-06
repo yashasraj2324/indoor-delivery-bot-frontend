@@ -25,7 +25,7 @@ class UiValidationTest {
 
     @Test fun primaryNavigationIsCompactAndToolsRemainRoleRestricted() {
         assertEquals(setOf("DASHBOARD", "DELIVERIES", "MORE"), primaryMainTabNames("ADMIN"))
-        assertEquals(setOf("DELIVERIES", "MORE"), primaryMainTabNames("USER"))
+        assertEquals(setOf("DASHBOARD", "DELIVERIES", "MORE"), primaryMainTabNames("USER"))
         // Destinations is a main tab for admins; mapping/live-console were removed.
         assertTrue(visibleMainTabNames("ADMIN").containsAll(setOf("DASHBOARD", "DESTINATIONS", "DELIVERIES", "MORE")))
         assertFalse(visibleMainTabNames("ADMIN").contains("MAPPING"))

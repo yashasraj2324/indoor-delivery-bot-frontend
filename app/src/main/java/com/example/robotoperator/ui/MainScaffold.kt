@@ -300,9 +300,15 @@ fun MainScaffold(
                                 apiClient = apiClient,
                                 settingsStore = settingsStore,
                                 canAdministerRobot = isAdmin,
+                                role = currentUser?.role,
                                 onNavigateToConsole = { currentSubScreen = SubScreen.RoverConsole },
                                 onNavigateToDestinations = { currentTab = MainTab.DESTINATIONS },
-                                onNavigateToDeliveries = { currentTab = MainTab.DELIVERIES }
+                                onNavigateToDeliveries = { currentTab = MainTab.DELIVERIES },
+                                onOpenDelivery = { deliveryId ->
+                                    currentSubScreen = SubScreen.DeliveryDetail(deliveryId)
+                                },
+                                onNavigateToEvents = { currentSubScreen = SubScreen.Events },
+                                onOpenFullScreenTwin = { currentSubScreen = SubScreen.Twin }
                             )
                         }
                         MainTab.DESTINATIONS -> {
@@ -344,7 +350,8 @@ fun MainScaffold(
                                     if (isAdmin) currentSubScreen = SubScreen.RoverConsole
                                 },
                                 onNavigateToDestinations = { if (isAdmin) currentTab = MainTab.DESTINATIONS },
-                                onNavigateToDemo = { if (isAdmin) currentSubScreen = SubScreen.Demo }
+                                onNavigateToDemo = { if (isAdmin) currentSubScreen = SubScreen.Demo },
+                                onNavigateToDeliveries = { currentTab = MainTab.DELIVERIES }
                             )
                         }
                     }

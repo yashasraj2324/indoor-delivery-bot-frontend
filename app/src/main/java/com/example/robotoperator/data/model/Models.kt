@@ -318,6 +318,10 @@ data class Delivery(
     // "rover_otp" = the recipient verified on the rover, "app_confirmation" =
     // an operator confirmed the hand-over in this app.
     val verification_method: String? = null,
+    // Who the parcel is for, when the backend records it. Null on older rows;
+    // the detail screen shows "Not recorded" rather than inventing a person.
+    val recipient_name: String? = null,
+    val recipient_email: String? = null,
     // Advisory camera check of the destination's ArUco marker at arrival:
     // VERIFIED | NOT_SEEN | SKIPPED, null while it has not run.
     val marker_check: String? = null,

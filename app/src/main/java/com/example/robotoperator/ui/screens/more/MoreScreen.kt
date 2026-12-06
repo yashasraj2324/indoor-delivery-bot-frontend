@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.ListAlt
+import androidx.compose.material.icons.filled.LocalShipping
 import androidx.compose.material.icons.filled.PlayCircleOutline
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.ViewInAr
@@ -45,7 +46,8 @@ fun MoreScreen(
     onLoggedOut: () -> Unit,
     onNavigateToRoverConsole: () -> Unit,
     onNavigateToDestinations: () -> Unit,
-    onNavigateToDemo: () -> Unit
+    onNavigateToDemo: () -> Unit,
+    onNavigateToDeliveries: () -> Unit = {}
 ) {
     val coroutineScope = rememberCoroutineScope()
     val currentUser by authManager.currentUser.collectAsState()
@@ -127,49 +129,9 @@ fun MoreScreen(
             }
         }
 
-        // Server connection indicator
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(PureWhite, RoundedCornerShape(Radius.md))
-                .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
-                .clickable { onNavigateToServerSettings() }
-                .padding(Spacing.md)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Spacing.md)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Dns,
-                    contentDescription = null,
-                    tint = TextSecondary
-                )
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Configured server",
-                        style = SmartMateType.labelMono,
-                        color = TextSecondary
-                    )
-                    Text(
-                        text = settingsStore.serverUrl,
-                        style = SmartMateType.monoSm,
-                        color = TextPrimary
-                    )
-                }
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                    tint = TextTertiary
-                )
-            }
-        }
-
         // System administration section
         Text(
-            text = if (isAdmin) "SYSTEM & ADMINISTRATION" else "PREFERENCES",
+            text = if (isAdmin) "OPERATIONS & TOOLS" else "ACCOUNT & CONNECTION",
             style = SmartMateType.labelMono,
             color = TextSecondary,
             modifier = Modifier.padding(start = Spacing.xs, top = Spacing.xs)
@@ -183,21 +145,22 @@ fun MoreScreen(
         ) {
             Column {
                 if (isAdmin) {
-                    MoreMenuItem(Icons.Default.PlayCircleOutline, "Viva demo", "Live backend data and test checklist", "menu_demo", onNavigateToDemo)
+                    MoreMenuItem(Icons.Default.PlayCircleOutline, "Viva Demo", "End-to-end verification checklist", "menu_demo", onNavigateToDemo)
                     HorizontalDivider(color = BorderHairline)
                     MoreMenuItem(
                         icon = Icons.Default.ViewInAr,
-                        title = "Rover 3D console",
-                        subtitle = "Live 3D rover twin, manual drive and E-stop",
+                        title = "Rover 3D Console",
+                        subtitle = "Twin, manual drive, and route record",
                         tag = "menu_rover_console",
                         onClick = onNavigateToRoverConsole
                     )
-                    MoreMenuItem(Icons.Default.Place, "Destinations", "Manage the rover's saved routes", "menu_destinations", onNavigateToDestinations)
+                    HorizontalDivider(color = BorderHairline)
+                    MoreMenuItem(Icons.Default.Place, "Destinations", "Saved route slots 0–4 and markers", "menu_destinations", onNavigateToDestinations)
                     HorizontalDivider(color = BorderHairline)
                     MoreMenuItem(
                         icon = Icons.Default.ListAlt,
                         title = "System Events",
-                        subtitle = "Audit log & system severity filters",
+                        subtitle = "Audit logs, warnings, and errors",
                         tag = "menu_events",
                         onClick = onNavigateToEvents
                     )
@@ -205,59 +168,54 @@ fun MoreScreen(
                     MoreMenuItem(
                         icon = Icons.Default.Group,
                         title = "User & Robot Access",
-                        subtitle = "Account administration & robot access permissions",
+                        subtitle = "Roles, registered rovers, and groups",
                         tag = "menu_users",
                         onClick = onNavigateToUsers
                     )
                     HorizontalDivider(color = BorderHairline, thickness = 1.dp)
+                } else {
+                    MoreMenuItem(
+                        icon = Icons.Default.LocalShipping,
+                        title = "Deliveries",
+                        subtitle = "Your assigned deliveries & receipts",
+                        tag = "menu_deliveries",
+                        onClick = onNavigateToDeliveries
+                    )
+                    HorizontalDivider(color = BorderHairline)
                 }
                 MoreMenuItem(
                     icon = Icons.Default.Dns,
                     title = "Server Settings",
-                    subtitle = "Endpoint configuration and health check",
+                    subtitle = "Backend endpoint and environment",
                     tag = "menu_server_settings",
                     onClick = onNavigateToServerSettings
+                )
+                HorizontalDivider(color = BorderHairline)
+                MoreMenuItem(
+                    icon = Icons.AutoMirrored.Filled.ExitToApp,
+                    title = "Sign out",
+                    subtitle = "End this operator session",
+                    tag = "logout_button",
+                    titleColor = StatusRed,
+                    onClick = { showLogoutDialog = true }
                 )
             }
         }
 
-        // Account actions
-        Text(
-            text = "SESSION",
-            style = SmartMateType.labelMono,
-            color = TextSecondary,
-            modifier = Modifier.padding(start = Spacing.xs, top = Spacing.xs)
-        )
-
-        Button(
-            onClick = { showLogoutDialog = true },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp)
-                .testTag("logout_button"),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = PureWhite,
-                contentColor = StatusRed
-            ),
-            shape = RoundedCornerShape(Radius.md),
-            border = androidx.compose.foundation.BorderStroke(1.dp, StatusRedBorder)
+        Spacer(modifier = Modifier.height(Spacing.lg))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ExitToApp,
-                contentDescription = null,
-                modifier = Modifier.size(20.dp)
+            Text(
+                text = "SMART-MATE Operator v1.4.0",
+                style = SmartMateType.monoSm,
+                color = TextTertiary
             )
             Spacer(modifier = Modifier.width(Spacing.sm))
-            Text("Sign Out", style = SmartMateType.labelLg)
+            StatusBadge(status = "ONLINE")
         }
-
-        Spacer(modifier = Modifier.height(Spacing.lg))
-        Text(
-            text = "Robot Operator v1.0.0 • Internal Operations",
-            style = SmartMateType.bodySm,
-            color = TextTertiary,
-            modifier = Modifier.align(Alignment.CenterHorizontally)
-        )
     }
 
     if (showLogoutDialog) {
@@ -300,7 +258,8 @@ private fun MoreMenuItem(
     title: String,
     subtitle: String,
     tag: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    titleColor: androidx.compose.ui.graphics.Color = TextPrimary
 ) {
     Row(
         modifier = Modifier
@@ -314,13 +273,13 @@ private fun MoreMenuItem(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = TextSecondary
+            tint = if (titleColor == TextPrimary) TextSecondary else titleColor
         )
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = SmartMateType.titleMd,
-                color = TextPrimary
+                style = SmartMateType.labelLg,
+                color = titleColor
             )
             Text(
                 text = subtitle,

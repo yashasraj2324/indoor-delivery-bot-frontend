@@ -22,3 +22,34 @@ fun deliveryProgressIndex(delivery: Delivery): Int = when {
         delivery.status.equals("ARRIVED", ignoreCase = true) -> deliveryProgressSteps.lastIndex
     else -> deliveryProgressSteps.indexOf(delivery.status.uppercase())
 }
+
+/**
+ * The eight lifecycle steps the detail screen numbers, and the backend status
+ * that marks each one reached. Display only: the index is derived from the
+ * status the backend reports, never from a local guess.
+ */
+val deliveryLifecycleSteps = listOf(
+    "Booked" to "IDLE",
+    "Going to pickup" to "GO_TO_SOURCE",
+    "At pickup / confirm loading" to "AT_SOURCE",
+    "Going to destination" to "GO_TO_DESTINATION",
+    "Arrived" to "ARRIVED",
+    "Delivered" to "DELIVERED",
+    "Returning home" to "RETURN_HOME",
+    "Home" to "HOME"
+)
+
+/** Index of the step the delivery is on, or the last one when it is finished. */
+fun deliveryLifecycleIndex(delivery: Delivery): Int {
+    if (delivery.status.equals("EMERGENCY_STOP", ignoreCase = true) ||
+        delivery.status.equals("CANCELLED", ignoreCase = true)
+    ) {
+        return deliveryLifecycleSteps.indexOfFirst { it.second == delivery.status.uppercase() }
+            .takeIf { it >= 0 } ?: 0
+    }
+    val matched = deliveryLifecycleSteps.indexOfFirst {
+        it.second.equals(delivery.status, ignoreCase = true)
+    }
+    if (matched >= 0) return matched
+    return if (isDeliveryLifecycleComplete(delivery)) deliveryLifecycleSteps.lastIndex else 0
+}

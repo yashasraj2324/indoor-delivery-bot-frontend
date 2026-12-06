@@ -5,6 +5,7 @@ import com.example.ui.theme.SmartMateType
 import com.example.ui.theme.Spacing
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
+import com.example.ui.theme.TextTertiary
 import com.example.ui.theme.SourceCodeProFamily
 
 import androidx.compose.foundation.background
@@ -18,7 +19,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,6 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -190,29 +194,83 @@ fun RoverConsoleScreen(
                 .padding(Spacing.screen),
             verticalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
-            // The 3D twin.
-            Box(
+            // The 3D twin, headed the way the design heads it.
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(320.dp)
                     .clip(RoundedCornerShape(Radius.md))
                     .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
+                    .background(PureWhite)
                     .testTag("rover_console_twin")
             ) {
-                RoverTwin(
-                    scene = twinState.scene ?: RoverScene(),
-                    modifier = Modifier.fillMaxSize()
-                )
-                StatusBadge(
-                    status = when (twinState.link) {
-                        RoverLinkState.DIRECT -> "DIRECT"
-                        RoverLinkState.VIA_BACKEND -> "VIA BACKEND"
-                        RoverLinkState.UNREACHABLE -> "UNREACHABLE"
-                    },
+                Row(
                     modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(Spacing.sm)
-                )
+                        .fillMaxWidth()
+                        .padding(horizontal = Spacing.md, vertical = Spacing.sm),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "${robotStatus.name.ifBlank { "SMART-MATE" }} · 3D TWIN",
+                        style = SmartMateType.labelMono,
+                        color = TextSecondary,
+                        maxLines = 1
+                    )
+                    Text(
+                        text = roverTelemetry.front_distance_cm?.let {
+                            "FRONT ${it.toInt()} cm"
+                        } ?: "FRONT --",
+                        style = SmartMateType.monoSm,
+                        color = TextSecondary
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(300.dp)
+                        .background(SurfaceCanvas)
+                ) {
+                    RoverTwin(
+                        scene = twinState.scene ?: RoverScene(),
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    StatusBadge(
+                        status = when (twinState.link) {
+                            RoverLinkState.DIRECT -> "DIRECT"
+                            RoverLinkState.VIA_BACKEND -> "VIA BACKEND"
+                            RoverLinkState.UNREACHABLE -> "UNREACHABLE"
+                        },
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(Spacing.sm)
+                    )
+                }
+
+                // The design warns as soon as the phone loses the rover's own
+                // network, so nobody reads a stale twin as live.
+                if (twinState.link != RoverLinkState.DIRECT) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(Spacing.sm),
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.WifiOff,
+                            contentDescription = null,
+                            tint = StatusAmber,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "DIRECT LINK UNAVAILABLE — using backend telemetry.",
+                            style = SmartMateType.bodySm,
+                            color = StatusAmber,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
             }
 
             // The link to the rover.
@@ -319,47 +377,53 @@ fun RoverConsoleScreen(
                     style = SmartMateType.labelMono,
                     color = TextSecondary
                 )
+                // Diamond pad, matching the design's 3x3 layout with named keys.
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+                    ) {
+                        Spacer(modifier = Modifier.weight(1f))
+                        DriveKey("FWD", "▲", { drive("F") }, "drive_forward", busy, modifier = Modifier.weight(1f))
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+                    ) {
+                        DriveKey("LEFT", "◀", { drive("L") }, "drive_left", busy, modifier = Modifier.weight(1f))
+                        DriveKey("STOP", "■", { drive("S") }, "drive_stop", busy, isStop = true, modifier = Modifier.weight(1f))
+                        DriveKey("RIGHT", "▶", { drive("R") }, "drive_right", busy, modifier = Modifier.weight(1f))
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+                    ) {
+                        Spacer(modifier = Modifier.weight(1f))
+                        DriveKey("BACK", "▼", { drive("B") }, "drive_back", busy, modifier = Modifier.weight(1f))
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    OutlinedButton(
-                        onClick = { drive("L") },
-                        enabled = !busy,
-                        shape = RoundedCornerShape(Radius.xs),
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("drive_left")
-                    ) { Text("◀") }
-                    OutlinedButton(
-                        onClick = { drive("F") },
-                        enabled = !busy,
-                        shape = RoundedCornerShape(Radius.xs),
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("drive_forward")
-                    ) { Text("▲") }
-                    OutlinedButton(
-                        onClick = { drive("S") },
-                        enabled = !busy,
-                        shape = RoundedCornerShape(Radius.xs),
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("drive_stop")
-                    ) { Text("■", color = StatusRed) }
-                    OutlinedButton(
-                        onClick = { drive("R") },
-                        enabled = !busy,
-                        shape = RoundedCornerShape(Radius.xs),
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("drive_right")
-                    ) { Text("▶") }
-                    OutlinedButton(
-                        onClick = { drive("B") },
-                        enabled = !busy,
-                        shape = RoundedCornerShape(Radius.xs),
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("drive_back")
-                    ) { Text("▼") }
+                    Text(
+                        text = "Motor PWM",
+                        style = SmartMateType.labelMd,
+                        color = TextSecondary
+                    )
+                    Text(
+                        text = "${speed.toInt()} / 255",
+                        style = SmartMateType.monoSm,
+                        color = TextPrimary
+                    )
                 }
-                Text(
-                    text = "MOTOR PWM  $speed",
-                    style = SmartMateType.labelMono,
-                    color = TextSecondary
-                )
                 Slider(
                     value = speed,
                     onValueChange = { speed = it },
@@ -377,6 +441,13 @@ fun RoverConsoleScreen(
                     valueRange = 100f..255f,
                     modifier = Modifier.fillMaxWidth().testTag("drive_speed")
                 )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("100", style = SmartMateType.monoSm, color = TextTertiary)
+                    Text("255", style = SmartMateType.monoSm, color = TextTertiary)
+                }
                 Text(
                     text = "Every command goes through the backend so it is written to the audit log. The rover drives itself for a delivery.",
                     style = SmartMateType.bodySm,
@@ -413,7 +484,7 @@ fun RoverConsoleScreen(
                 )
             }
             Text(
-                text = "A stop request is sent to the rover. It does not confirm the motors stopped.",
+                text = "Requests a stop. Physical motor stop is not confirmed.",
                 style = SmartMateType.bodySm,
                 color = StatusAmber
             )
@@ -436,6 +507,41 @@ fun RoverConsoleScreen(
                         }
                     }
                 }
+            )
+        }
+    }
+}
+
+/** One key of the manual-drive diamond: a wide target with its name under it. */
+@Composable
+private fun DriveKey(
+    label: String,
+    glyph: String,
+    onClick: () -> Unit,
+    tag: String,
+    busy: Boolean,
+    isStop: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = !busy,
+        shape = RoundedCornerShape(Radius.xs),
+        contentPadding = PaddingValues(vertical = Spacing.sm),
+        modifier = modifier
+            .heightIn(min = 64.dp)
+            .testTag(tag)
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = glyph,
+                style = SmartMateType.titleMd,
+                color = if (isStop) StatusRed else TextPrimary
+            )
+            Text(
+                text = label,
+                style = SmartMateType.labelMono,
+                color = if (isStop) StatusRed else TextSecondary
             )
         }
     }

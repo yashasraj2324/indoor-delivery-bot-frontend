@@ -10,6 +10,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import com.example.robotoperator.data.model.isDeliveryActionAvailable
@@ -27,8 +28,11 @@ import com.example.robotoperator.data.api.ApiClient
 import com.example.robotoperator.data.api.ApiErrorParser
 import com.example.robotoperator.data.model.Delivery
 import com.example.robotoperator.data.model.DeliveryAction
+import com.example.robotoperator.data.model.Destination
 import com.example.robotoperator.data.model.deliveryProgressIndex
 import com.example.robotoperator.data.model.deliveryProgressSteps
+import com.example.robotoperator.data.model.deliveryLifecycleIndex
+import com.example.robotoperator.data.model.deliveryLifecycleSteps
 import com.example.robotoperator.data.model.isDeliveryActionVisible
 import com.example.robotoperator.data.model.isDeliveryLifecycleComplete
 import com.example.robotoperator.ui.components.KeyValRow
@@ -48,6 +52,7 @@ fun DeliveryDetailScreen(
     onNavigateBack: () -> Unit
 ) {
     var delivery by remember { mutableStateOf<Delivery?>(null) }
+    var destinations by remember { mutableStateOf<List<Destination>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var actionError by remember { mutableStateOf<String?>(null) }
     var fetchError by remember { mutableStateOf<String?>(null) }
@@ -75,6 +80,15 @@ fun DeliveryDetailScreen(
     }
 
     LaunchedEffect(deliveryId) {
+        // The route slot belongs to the destination record, so the summary can
+        // only show a slot the backend actually stored.
+        destinations = try {
+            apiClient.getService().getDestinations()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyList()
+        }
         while (isActive) {
             if (!isExecutingAction) fetchDelivery()
             delay(3000)
@@ -189,7 +203,7 @@ fun DeliveryDetailScreen(
             }
         } else {
             val d = delivery!!
-            val steps = deliveryProgressSteps
+            val steps = deliveryLifecycleSteps.map { it.first }
 
             Column(
                 modifier = Modifier
@@ -216,6 +230,108 @@ fun DeliveryDetailScreen(
                     }
                 }
 
+                // Header summary: what this delivery is, read before the rail.
+                Card(
+                    shape = RoundedCornerShape(Radius.md),
+                    colors = CardDefaults.cardColors(containerColor = PureWhite),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
+                        .testTag("delivery_summary_card")
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(Spacing.lg),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.md)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            StatusBadge(
+                                status = if (isDeliveryLifecycleComplete(d)) "COMPLETED" else d.status
+                            )
+                            destinations.firstOrNull { it.id == d.destination_id }
+                                ?.route_slot
+                                ?.let { slot ->
+                                    Text(
+                                        text = "SLOT %02d".format(slot),
+                                        style = SmartMateType.monoSm,
+                                        color = TextSecondary
+                                    )
+                                }
+                        }
+
+                        HorizontalDivider(thickness = 1.dp, color = BorderHairline)
+
+                        SummaryField(
+                            label = "SOURCE",
+                            value = d.source_name ?: d.source_id ?: "Not recorded"
+                        )
+                        SummaryField(
+                            label = "DESTINATION",
+                            value = d.destination_name ?: d.destination_id ?: "Not recorded"
+                        )
+                        SummaryField(
+                            label = "RECIPIENT",
+                            value = when {
+                                !d.recipient_name.isNullOrBlank() && !d.recipient_email.isNullOrBlank() ->
+                                    "${d.recipient_name} (${d.recipient_email})"
+                                !d.recipient_name.isNullOrBlank() -> d.recipient_name
+                                !d.recipient_email.isNullOrBlank() -> d.recipient_email
+                                else -> "Not recorded"
+                            }
+                        )
+                        SummaryField(
+                            label = "DELIVERY ID",
+                            value = d.id,
+                            isMono = true
+                        )
+                    }
+                }
+
+                // Safety notice from the design: motion halts are backend
+                // requests and must be visually verified, never assumed.
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(Radius.xs))
+                        .background(StatusAmberBg)
+                        .border(1.dp, StatusAmberBorder, RoundedCornerShape(Radius.xs))
+                        .padding(Spacing.md)
+                        .testTag("delivery_safety_notice")
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Warning,
+                            contentDescription = null,
+                            tint = StatusAmber,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = when {
+                                    currentDeliveryPhase(d) != null -> currentDeliveryPhase(d)!!
+                                    isDeliveryLifecycleComplete(d) -> "Delivery finished"
+                                    else -> "In progress"
+                                },
+                                style = SmartMateType.labelMd,
+                                color = StatusAmber
+                            )
+                            Text(
+                                text = "If E-stop or cancellation is triggered, rover motion halts are backend-requested and must be visually verified.",
+                                style = SmartMateType.bodySm,
+                                color = StatusAmber
+                            )
+                        }
+                    }
+                }
+
                 // Vertical Stepper
                 Card(
                     shape = RoundedCornerShape(Radius.md),
@@ -230,15 +346,18 @@ fun DeliveryDetailScreen(
                             .padding(Spacing.lg)
                     ) {
                         Text(
-                            text = "DELIVERY PROGRESS",
+                            text = "DELIVERY LIFECYCLE",
                             style = SmartMateType.labelMono,
                             color = TextSecondary,
                             modifier = Modifier.padding(bottom = Spacing.md)
                         )
 
                         val currentStatus = d.status.uppercase()
-                        val lifecycleCompleted = isDeliveryLifecycleComplete(d)
-                        val currentIndex = deliveryProgressIndex(d)
+                        val currentIndex = deliveryLifecycleIndex(d)
+                        // DELIVERED still has the return legs to run, so only a
+                        // rover back at the dock shows the whole rail finished.
+                        val lifecycleCompleted =
+                            isDeliveryLifecycleComplete(d) && currentIndex >= steps.lastIndex
                         val isEmergency = currentStatus == "EMERGENCY_STOP"
 
                         steps.forEachIndexed { index, stepName ->
@@ -290,8 +409,20 @@ fun DeliveryDetailScreen(
                                 Spacer(modifier = Modifier.width(Spacing.md))
 
                                 Column {
+                                    val reachedAt = d.history
+                                        .firstOrNull {
+                                            it.to.equals(deliveryLifecycleSteps[index].second, true)
+                                        }
+                                        ?.timestamp
                                     Text(
-                                        text = stepName.replace("_", " "),
+                                        text = buildString {
+                                            append("${index + 1}. ")
+                                            append(stepName)
+                                            if (reachedAt != null) {
+                                                append(" · ")
+                                                append(reachedAt.substringAfter('T', reachedAt).take(16))
+                                            }
+                                        },
                                         style = if (isCurrent) SmartMateType.labelMd else SmartMateType.bodySm,
                                         color = if (isCurrent) TextPrimary else TextSecondary
                                     )
@@ -441,6 +572,35 @@ fun DeliveryDetailScreen(
                     }
                 }
 
+                // Recipient verification: how the hand-over is proven.
+                if (!isDeliveryLifecycleComplete(d)) {
+                    Card(
+                        shape = RoundedCornerShape(Radius.md),
+                        colors = CardDefaults.cardColors(containerColor = PureWhite),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(Spacing.lg),
+                            verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+                        ) {
+                            Text(
+                                text = "RECIPIENT VERIFICATION",
+                                style = SmartMateType.labelMono,
+                                color = TextSecondary
+                            )
+                            Text(
+                                text = "On arrival, the recipient enters the 4-digit code shown on the rover display to confirm receipt in the app.",
+                                style = SmartMateType.bodyMd,
+                                color = TextPrimary
+                            )
+                        }
+                    }
+                }
+
                 // Delivery Details
                 Card(
                     shape = RoundedCornerShape(Radius.md),
@@ -458,7 +618,7 @@ fun DeliveryDetailScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "DELIVERY METADATA",
+                                text = "DELIVERY DETAILS",
                                 style = SmartMateType.labelMono,
                                 color = TextSecondary
                             )
@@ -512,7 +672,7 @@ fun DeliveryDetailScreen(
                             )
                         } else {
                             Text(
-                                text = "DELIVERY HISTORY",
+                                text = "AUDIT TRAIL",
                                 style = SmartMateType.labelMono,
                                 color = TextSecondary,
                                 modifier = Modifier.padding(start = Spacing.screen, top = Spacing.md, end = Spacing.screen)
@@ -544,4 +704,42 @@ fun DeliveryDetailScreen(
             }
         }
     }
+}
+
+/** One label-over-value pair in the delivery summary card. */
+@Composable
+private fun SummaryField(
+    label: String,
+    value: String,
+    isMono: Boolean = false
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        Text(
+            text = label,
+            style = SmartMateType.labelMono,
+            color = TextSecondary
+        )
+        Text(
+            text = value,
+            style = if (isMono) SmartMateType.monoSm else SmartMateType.labelLg,
+            color = TextPrimary
+        )
+    }
+}
+
+/**
+ * The notice headline for the safety banner, derived only from the status the
+ * backend reports. Null when the delivery is finished and no notice applies.
+ */
+private fun currentDeliveryPhase(d: Delivery): String? = when (d.status.uppercase()) {
+    "IDLE" -> "Awaiting dispatch"
+    "GO_TO_SOURCE" -> "Rover heading to pickup"
+    "AT_SOURCE" -> "Awaiting loading confirmation"
+    "GO_TO_DESTINATION" -> "Rover en route to destination"
+    "ARRIVED" -> "Awaiting recipient verification"
+    "DELIVERED", "RETURN_HOME" -> "Delivery in progress"
+    "HOME" -> null
+    "EMERGENCY_STOP" -> "E-stop requested"
+    "CANCELLED" -> "Cancellation requested"
+    else -> null
 }

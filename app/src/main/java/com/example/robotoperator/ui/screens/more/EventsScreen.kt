@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -38,6 +39,7 @@ fun EventsScreen(
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var selectedSeverityFilter by rememberSaveable { mutableStateOf("ALL") }
+    var search by rememberSaveable { mutableStateOf("") }
 
     var page by remember { mutableStateOf(1) }
     var requestVersion by remember { mutableStateOf(0) }
@@ -73,14 +75,21 @@ fun EventsScreen(
         loadEvents()
     }
 
-    val filteredEvents = events
+    val filteredEvents = events.filter { event ->
+        search.isBlank() ||
+            event.type.contains(search, true) ||
+            event.severity.contains(search, true) ||
+            event.user_id.orEmpty().contains(search, true) ||
+            event.robot_id.orEmpty().contains(search, true) ||
+            eventSummary(event).contains(search, true)
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
                     Text(
-                        text = "System Events",
+                        text = "SYSTEM EVENTS",
                         style = SmartMateType.headlineSm,
                         color = TextPrimary
                     )
@@ -120,21 +129,43 @@ fun EventsScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            // Severity filter chips
-            FlowRow(
+            // Search and severity filter from the design.
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(PureWhite)
                     .padding(horizontal = Spacing.screen, vertical = Spacing.sm),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+                verticalArrangement = Arrangement.spacedBy(Spacing.sm)
             ) {
-                listOf("ALL", "INFO", "WARN", "ERROR", "CRITICAL").forEach { severity ->
-                    FilterChip(
-                        selected = selectedSeverityFilter == severity,
-                        onClick = { selectedSeverityFilter = severity },
-                        label = { Text(if (severity == "WARN") "Warning" else severity.lowercase().replaceFirstChar { it.uppercase() }, style = SmartMateType.labelMd) },
-                        modifier = Modifier.testTag("severity_filter_$severity")
-                    )
+                OutlinedTextField(
+                    value = search,
+                    onValueChange = { search = it },
+                    placeholder = { Text("Search event type, actor, or detail", style = SmartMateType.bodySm) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Search,
+                            contentDescription = null,
+                            tint = TextSecondary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(Radius.md),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("events_search")
+                )
+
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    listOf("ALL", "INFO", "WARN", "ERROR", "CRITICAL").forEach { severity ->
+                        FilterChip(
+                            selected = selectedSeverityFilter == severity,
+                            onClick = { selectedSeverityFilter = severity },
+                            label = { Text(severity, style = SmartMateType.labelMono) },
+                            shape = RoundedCornerShape(Radius.xs),
+                            modifier = Modifier.testTag("severity_filter_$severity")
+                        )
+                    }
                 }
             }
 
@@ -201,7 +232,7 @@ fun EventsScreen(
                     }
                     if (events.size < totalCount) item {
                         OutlinedButton(onClick = { loadEvents(append = true) }, enabled = !isLoading, modifier = Modifier.fillMaxWidth()) {
-                            Text(if (isLoading) "Loading…" else "Load more events")
+                            Text(if (isLoading) "Loading…" else "Load older events")
                         }
                     }
                 }
@@ -224,42 +255,59 @@ private fun EventItemCard(event: SystemEvent) {
             .background(PureWhite, RoundedCornerShape(Radius.md))
             .border(1.dp, borderColor, RoundedCornerShape(Radius.md))
             .padding(Spacing.md)
+            .testTag("event_item_${event.id}")
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                StatusBadge(status = event.severity)
                 Text(
-                    text = event.created_at?.replace("T", " ")?.take(19) ?: "Unknown time",
+                    text = event.type.ifBlank { "SYSTEM_EVENT" },
+                    style = SmartMateType.monoSm,
+                    color = TextPrimary,
+                    maxLines = 1,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = eventTime(event.created_at),
                     style = SmartMateType.monoSm,
                     color = TextSecondary
                 )
             }
 
             Text(
-                text = event.type.ifBlank { "System Event" },
-                style = SmartMateType.titleMd,
-                color = TextPrimary
+                text = eventSummary(event),
+                style = SmartMateType.bodySm,
+                color = TextSecondary
             )
-
-            if (event.payload_json.isNotEmpty()) {
-                Text(
-                    text = JSONObject(event.payload_json).toString(2),
-                    style = SmartMateType.monoSm,
-                    color = TextSecondary
-                )
-            }
-
-            if (!event.robot_id.isNullOrBlank()) {
-                Text(
-                    text = "Robot: ${event.robot_id}",
-                    style = SmartMateType.labelMono,
-                    color = TextSecondary
-                )
-            }
         }
     }
+}
+
+/** "09:24:11" from the backend's ISO timestamp. */
+private fun eventTime(raw: String?): String {
+    if (raw.isNullOrBlank()) return "--:--:--"
+    val time = raw.substringAfter('T', "").takeIf { it.isNotBlank() }
+    return (time ?: raw).take(8)
+}
+
+/**
+ * One plain line for an event: who did it, to which rover, and the reason the
+ * backend recorded. Nothing is invented when the payload has no detail.
+ */
+private fun eventSummary(event: SystemEvent): String {
+    val parts = mutableListOf<String>()
+    event.user_id?.takeIf { it.isNotBlank() }?.let { parts += "Actor $it" }
+    event.robot_id?.takeIf { it.isNotBlank() }?.let { parts += "Robot ${it.take(8)}" }
+    listOf("reason", "detail", "message", "note", "description").forEach { key ->
+        val value = event.payload_json[key] as? String
+        if (!value.isNullOrBlank()) {
+            parts += value
+            return@forEach
+        }
+    }
+    if (parts.isEmpty()) parts += "Recorded by the backend"
+    return parts.joinToString(" · ")
 }

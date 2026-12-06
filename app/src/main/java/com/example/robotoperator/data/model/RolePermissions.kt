@@ -11,11 +11,18 @@ fun isAdministratorRole(role: String?): Boolean =
     role.equals("ADMIN", ignoreCase = true) ||
         role.equals("SUPER_ADMIN", ignoreCase = true)
 
-/** Main tabs backed by endpoints available to the current role. */
+/**
+ * Main tabs backed by endpoints available to the current role.
+ *
+ * Both roles get Dashboard: the design's user dashboard reads only what a
+ * standard user may read (their own deliveries plus the rover twin's direct
+ * link). Administrator-only telemetry is still gated by
+ * [canAccessRobotDashboard], which stays false for a USER.
+ */
 fun visibleMainTabNames(role: String?): Set<String> = if (isAdministratorRole(role)) {
     setOf("DASHBOARD", "DESTINATIONS", "DELIVERIES", "MORE")
 } else {
-    setOf("DELIVERIES", "MORE")
+    setOf("DASHBOARD", "DELIVERIES", "MORE")
 }
 
 fun initialMainTabName(role: String?): String =
