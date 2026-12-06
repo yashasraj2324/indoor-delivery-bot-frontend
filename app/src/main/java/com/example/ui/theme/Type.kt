@@ -173,6 +173,14 @@ object SmartMateType {
         letterSpacing = 0.8.sp
     )
 
+    /** 15/20. Metric value at title size, in the machine font. */
+    val titleMono = TextStyle(
+        fontFamily = SourceCodeProFamily,
+        fontWeight = FontWeight.Medium,
+        fontSize = 15.sp,
+        lineHeight = 20.sp
+    )
+
     /** 12/16. Telemetry value. */
     val monoSm = TextStyle(
         fontFamily = SourceCodeProFamily,

@@ -401,7 +401,7 @@ private fun TelemetryTile(
         )
         Text(
             text = value,
-            style = SmartMateType.headlineMd,
+            style = SmartMateType.titleMono,
             color = valueColor,
             maxLines = 1
         )
