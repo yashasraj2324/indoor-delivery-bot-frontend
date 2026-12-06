@@ -44,6 +44,18 @@ fun EventsScreen(
     var page by remember { mutableStateOf(1) }
     var requestVersion by remember { mutableStateOf(0) }
     var loadJob by remember { mutableStateOf<Job?>(null) }
+    // The design names the actor by email; the account list resolves it.
+    var actors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+
+    LaunchedEffect(Unit) {
+        try {
+            actors = apiClient.getService().getUsers().associate { it.id to it.email }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            actors = emptyMap()
+        }
+    }
 
     fun loadEvents(append: Boolean = false) {
         if (append && isLoading) return
@@ -157,7 +169,7 @@ fun EventsScreen(
                 )
 
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    listOf("ALL", "INFO", "WARN", "ERROR", "CRITICAL").forEach { severity ->
+                    listOf("ALL", "INFO", "WARN", "ERROR").forEach { severity ->
                         FilterChip(
                             selected = selectedSeverityFilter == severity,
                             onClick = { selectedSeverityFilter = severity },
@@ -228,7 +240,7 @@ fun EventsScreen(
                     verticalArrangement = Arrangement.spacedBy(Spacing.sm)
                 ) {
                     items(filteredEvents, key = { it.id }) { item ->
-                        EventItemCard(item)
+                        EventItemCard(item, actors[item.user_id])
                     }
                     if (events.size < totalCount) item {
                         OutlinedButton(onClick = { loadEvents(append = true) }, enabled = !isLoading, modifier = Modifier.fillMaxWidth()) {
@@ -242,7 +254,7 @@ fun EventsScreen(
 }
 
 @Composable
-private fun EventItemCard(event: SystemEvent) {
+private fun EventItemCard(event: SystemEvent, actorEmail: String? = null) {
     val borderColor = when (event.severity.uppercase()) {
         "CRITICAL", "ERROR" -> StatusRedBorder
         "WARN", "WARNING" -> StatusAmberBorder
@@ -278,7 +290,7 @@ private fun EventItemCard(event: SystemEvent) {
             }
 
             Text(
-                text = eventSummary(event),
+                text = eventSummary(event, actorEmail),
                 style = SmartMateType.bodySm,
                 color = TextSecondary
             )
@@ -297,9 +309,12 @@ private fun eventTime(raw: String?): String {
  * One plain line for an event: who did it, to which rover, and the reason the
  * backend recorded. Nothing is invented when the payload has no detail.
  */
-private fun eventSummary(event: SystemEvent): String {
+private fun eventSummary(event: SystemEvent, actorEmail: String? = null): String {
     val parts = mutableListOf<String>()
-    event.user_id?.takeIf { it.isNotBlank() }?.let { parts += "Actor $it" }
+    val actor = event.user_id?.takeIf { it.isNotBlank() }
+    if (actor != null) {
+        parts += if (actorEmail.isNullOrBlank()) "Actor: $actor" else "Actor: $actorEmail"
+    }
     event.robot_id?.takeIf { it.isNotBlank() }?.let { parts += "Robot ${it.take(8)}" }
     listOf("reason", "detail", "message", "note", "description").forEach { key ->
         val value = event.payload_json[key] as? String

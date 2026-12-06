@@ -274,7 +274,24 @@ fun MainScaffold(
                         onSaved = { currentSubScreen = SubScreen.None }
                     )
                 }
-                is SubScreen.Demo -> DemoScreen(apiClient = apiClient, onNavigateBack = { currentSubScreen = SubScreen.None })
+                is SubScreen.Demo -> DemoScreen(
+                    apiClient = apiClient,
+                    onNavigateBack = { currentSubScreen = SubScreen.None },
+                    // The design's "Open" link jumps to the screen that proves
+                    // the check.
+                    onNavigateTo = { target ->
+                        currentSubScreen = SubScreen.None
+                        when (target) {
+                            "settings" -> currentSubScreen = SubScreen.ServerSettings
+                            "more" -> currentTab = MainTab.MORE
+                            "dashboard" -> currentTab = MainTab.DASHBOARD
+                            "destinations" -> currentTab = MainTab.DESTINATIONS
+                            "events" -> currentSubScreen = SubScreen.Events
+                            "deliveries" -> currentTab = MainTab.DELIVERIES
+                            "console" -> currentSubScreen = SubScreen.RoverConsole
+                        }
+                    }
+                )
                 is SubScreen.RoverConsole -> {
                     RoverConsoleScreen(
                         apiClient = apiClient,

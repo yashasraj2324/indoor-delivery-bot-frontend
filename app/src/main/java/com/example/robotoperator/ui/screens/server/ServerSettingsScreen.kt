@@ -45,7 +45,15 @@ fun ServerSettingsScreen(
     }
     var isTesting by remember { mutableStateOf(false) }
     var testResult by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
+    // The addresses the backend says it answers on.
+    var networkUrls by remember { mutableStateOf<List<String>?>(null) }
     val scope = rememberCoroutineScope()
+
+    LaunchedEffect(Unit) {
+        networkUrls = runCatching {
+            apiClient.getService().getNetworkInfo().urls
+        }.getOrNull()
+    }
     val normalizedEndpoint = selectedEnvironment?.let { environment ->
         runCatching { settingsStore.validateEndpoint(urlInput, environment) }.getOrNull()
     }
@@ -183,7 +191,8 @@ fun ServerSettingsScreen(
                             .testTag("server_url_input")
                     )
 
-                    // Quick picks for the two demo paths.
+                    // Quick picks: the two demo paths, plus the addresses the
+                    // backend says it answers on.
                     Text(
                         text = "QUICK PICKS",
                         style = SmartMateType.labelMono,
@@ -203,6 +212,28 @@ fun ServerSettingsScreen(
                                 enabled = allowEndpointChanges,
                                 label = { Text(label, style = SmartMateType.labelMd) }
                             )
+                        }
+                    }
+                    networkUrls?.let { urls ->
+                        if (urls.isNotEmpty()) {
+                            Text(
+                                text = "This backend answers on:",
+                                style = SmartMateType.bodySm,
+                                color = TextSecondary
+                            )
+                            urls.forEach { url ->
+                                TextButton(
+                                    onClick = {
+                                        urlInput = url
+                                        testResult = null
+                                        selectedEnvironment = BackendEnvironment.DEVELOPMENT
+                                    },
+                                    enabled = allowEndpointChanges,
+                                    modifier = Modifier.testTag("network_pick_${url.hashCode()}")
+                                ) {
+                                    Text(url, style = SmartMateType.monoSm, color = ActionBlue)
+                                }
+                            }
                         }
                     }
                     Text(
@@ -248,9 +279,11 @@ fun ServerSettingsScreen(
                                 try {
                                     val environment = requireNotNull(selectedEnvironment)
                                     settingsStore.saveEndpoint(environment, urlInput)
+                                    val started = System.currentTimeMillis()
                                     val health = apiClient.getService().checkHealth()
+                                    val elapsed = System.currentTimeMillis() - started
                                     if (health.status == "ok") {
-                                        testResult = Pair(true, "Connected successfully (status: ok)")
+                                        testResult = Pair(true, "200 OK · FastAPI backend reachable ($elapsed ms)")
                                     } else {
                                         testResult = Pair(false, "Server status: ${health.status}")
                                     }

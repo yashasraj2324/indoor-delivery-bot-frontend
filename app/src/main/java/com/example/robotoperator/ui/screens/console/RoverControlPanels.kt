@@ -5,6 +5,7 @@ import com.example.ui.theme.SmartMateType
 import com.example.ui.theme.Spacing
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
+import com.example.ui.theme.TextTertiary
 import com.example.ui.theme.SourceCodeProFamily
 
 import android.graphics.BitmapFactory
@@ -20,11 +21,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.VideocamOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -47,6 +53,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.example.robotoperator.data.api.ApiClient
 import com.example.robotoperator.data.prefs.ServerSettingsStore
 import com.example.robotoperator.data.robot.RoverActions
 import com.example.robotoperator.data.robot.RoverFirmwareMap
@@ -61,7 +68,11 @@ import com.example.ui.theme.StatusAmber
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.StatusRed
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private class PendingCommand(val name: String, val question: String, val params: List<Pair<String, String>>)
 
@@ -76,6 +87,7 @@ fun RoverControlPanels(
     state: RoverPanelsState,
     controller: RoverPanelsController,
     settingsStore: ServerSettingsStore,
+    apiClient: ApiClient,
     modifier: Modifier = Modifier,
     // Called after the rover accepted "save", so the backend can pick up the new route and its stops.
     onRouteSaved: () -> Unit = {}
@@ -150,35 +162,58 @@ fun RoverControlPanels(
                     modifier = Modifier.testTag("rover_direct_message")
                 )
             }
+            // The design groups the rover's own commands under one card.
+            val c = if (status != null) RoverActions.controlsFor(status) else null
+            val directEnabled = state.reachable && !busy && status != null
+            val selectedRoute = status?.dests?.firstOrNull { it.i == status.dest }?.n
+            Button(
+                onClick = { request("record", null, emptyList()) },
+                enabled = directEnabled && c?.record == true,
+                shape = RoundedCornerShape(Radius.md),
+                colors = ButtonDefaults.buttonColors(containerColor = StatusRed),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("route_record")
+            ) { Text("Record", style = SmartMateType.labelLg) }
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                CommandButton("Pause", "route_pause", directEnabled && c?.pause == true, Modifier.weight(1f)) { request("pause", null, emptyList()) }
+                CommandButton("Resume", "route_resume", directEnabled && c?.resume == true, Modifier.weight(1f)) { request("resume", null, emptyList()) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                CommandButton("Replay", "route_replay", directEnabled && c?.replay == true, Modifier.weight(1f)) {
+                    request("replay", selectedRoute, emptyList())
+                }
+                CommandButton("Return home", "route_return", directEnabled && c?.returnHome == true, Modifier.weight(1f)) { request("return", null, emptyList()) }
+                CommandButton("Stop", "route_stop", directEnabled && c?.stop == true, Modifier.weight(1f)) { request("cancel", null, emptyList()) }
+            }
         }
 
-        if (status != null) {
-            RoutesCard(
-                status = status,
-                reachable = state.reachable,
-                busy = busy,
-                routeName = routeName,
-                onRouteName = { routeName = RoverActions.cleanRouteName(it) },
-                onCommand = ::request,
-                onSave = {
-                    run("save", if (routeName.isBlank()) emptyList() else listOf("dest" to routeName.trim()))
-                    routeName = ""
-                },
-                onShowMap = { mapSlot = it },
-                markersPassed = markersPassed
-            )
-            ReceiverCodeCard(status)
-            CameraCard(
-                status = status,
-                frame = state.frame,
-                on = cameraOn,
-                onToggle = {
-                    cameraOn = it
-                    controller.setCameraEnabled(it)
-                }
-            )
-            EventLogCard(status)
-        }
+        // The design shows every panel on the console screen. They stay
+        // visible when the rover is unreachable; their controls are disabled.
+        RoutesCard(
+            status = status,
+            reachable = state.reachable,
+            busy = busy,
+            routeName = routeName,
+            onRouteName = { routeName = RoverActions.cleanRouteName(it) },
+            onCommand = ::request,
+            onSave = {
+                run("save", if (routeName.isBlank()) emptyList() else listOf("dest" to routeName.trim()))
+                routeName = ""
+            },
+            onShowMap = { mapSlot = it },
+            markersPassed = markersPassed
+        )
+        ReceiverCodeCard(status)
+        CameraCard(
+            status = status,
+            frame = state.frame,
+            on = cameraOn,
+            onToggle = {
+                cameraOn = it
+                controller.setCameraEnabled(it)
+            },
+            apiClient = apiClient
+        )
+        EventLogCard(status)
     }
 
     pending?.let { p ->
@@ -202,7 +237,7 @@ fun RoverControlPanels(
 // ------------------------------------------------------------------------------------------ routes
 @Composable
 private fun RoutesCard(
-    status: RoverFirmwareStatus,
+    status: RoverFirmwareStatus?,
     reachable: Boolean,
     busy: Boolean,
     routeName: String,
@@ -212,13 +247,18 @@ private fun RoutesCard(
     onShowMap: (Int) -> Unit,
     markersPassed: List<Int> = emptyList()
 ) {
-    val c = RoverActions.controlsFor(status)
-    val enabled = reachable && !busy
-    val selected = status.dests.firstOrNull { it.i == status.dest }?.n
+    val c = status?.let { RoverActions.controlsFor(it) }
+    val enabled = reachable && !busy && status != null
+    val selected = status?.dests?.firstOrNull { it.i == status.dest }?.n
+    // The design shows the route slots as a pick row next to the name field.
+    var selectedSlot by remember { mutableStateOf<Int?>(null) }
 
-    PanelCard("ROUTES") {
+    PanelCard("SAVE RECORDED ROUTE") {
+        if (status == null) {
+            Text("The rover has not reported yet.", style = SmartMateType.bodySm, color = TextSecondary)
+        }
         RoverActions.blockedReason(status)?.let { Text(it, style = SmartMateType.bodySm, color = StatusAmber) }
-        if (status.state == "RECORDING") {
+        if (status != null && status.state == "RECORDING") {
             Text("Recording - drive the route with the pad above, then give it a name and Save.", style = SmartMateType.bodySm, color = StatusRed)
             Text(
                 text = if (markersPassed.isEmpty()) "No marker passed yet. Each marker the camera reads becomes a stop."
@@ -228,55 +268,69 @@ private fun RoutesCard(
                 modifier = Modifier.testTag("recording_stops")
             )
         }
-        Button(
-            onClick = { onCommand("record", null, emptyList()) },
-            enabled = enabled && c.record,
-            shape = RoundedCornerShape(Radius.md),
-            colors = ButtonDefaults.buttonColors(containerColor = StatusRed),
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("route_record")
-        ) { Text("Record a new route") }
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = routeName,
-                onValueChange = onRouteName,
-                label = { Text("Route name (max ${RoverActions.MAX_NAME_LENGTH})") },
-                singleLine = true,
-                enabled = enabled && c.save,
-                modifier = Modifier.weight(1f).testTag("route_name")
-            )
-            Button(
-                onClick = onSave,
-                enabled = enabled && c.save,
-                shape = RoundedCornerShape(Radius.md),
-                modifier = Modifier.testTag("route_save")
-            ) { Text("Save") }
+        OutlinedTextField(
+            value = routeName,
+            onValueChange = onRouteName,
+            label = { Text("Route name") },
+            singleLine = true,
+            enabled = enabled && c?.save == true,
+            modifier = Modifier.fillMaxWidth().testTag("route_name")
+        )
+        Text(
+            text = "Slot",
+            style = SmartMateType.labelMono,
+            color = TextSecondary
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            (0 until RoverActions.MAX_SLOTS).forEach { slot ->
+                val saved = status?.dests?.firstOrNull { it.i == slot }
+                FilterChip(
+                    selected = slot == selectedSlot,
+                    onClick = {
+                        selectedSlot = slot
+                        // The rover replaces the slot whose name matches, so
+                        // picking a saved slot pre-fills its name.
+                        saved?.let { onRouteName(it.n) }
+                    },
+                    label = { Text(slot.toString(), style = SmartMateType.labelMd) },
+                    shape = RoundedCornerShape(Radius.xs),
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("route_slot_$slot")
+                )
+            }
         }
-
+        Text(
+            text = if (selectedSlot != null && status?.dests?.none { it.i == selectedSlot } != false) {
+                "Slot $selectedSlot is free - the rover stores the route in the first free slot."
+            } else {
+                "Saving with a saved slot's name replaces that slot."
+            },
+            style = SmartMateType.bodySm,
+            color = TextSecondary
+        )
+        Button(
+            onClick = onSave,
+            enabled = enabled && c?.save == true,
+            shape = RoundedCornerShape(Radius.md),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("route_save")
+        ) { Text("Save route to slot", style = SmartMateType.labelLg) }
         Text(
             text = if (selected != null) "Selected route: $selected" else "No route selected.",
             style = SmartMateType.bodySm,
             color = TextSecondary
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            CommandButton("Replay", "route_replay", enabled && c.replay, Modifier.weight(1f)) { onCommand("replay", selected, emptyList()) }
-            CommandButton("Return home", "route_return", enabled && c.returnHome, Modifier.weight(1f)) { onCommand("return", null, emptyList()) }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            CommandButton("Pause", "route_pause", enabled && c.pause, Modifier.weight(1f)) { onCommand("pause", null, emptyList()) }
-            CommandButton("Resume", "route_resume", enabled && c.resume, Modifier.weight(1f)) { onCommand("resume", null, emptyList()) }
-            CommandButton("Stop", "route_stop", enabled && c.stop, Modifier.weight(1f)) { onCommand("cancel", null, emptyList()) }
-        }
+        // The design puts Replay, Return home, Pause and Resume under
+        // DIRECT ROVER CONTROLS, so they are not repeated here.
 
         Text(
-            text = "SAVED ROUTES  ${status.dests.size}/${RoverActions.MAX_SLOTS}",
+            text = "SAVED ROUTES  ${status?.dests?.size ?: 0}/${RoverActions.MAX_SLOTS}",
             style = SmartMateType.labelMono,
             color = TextSecondary
         )
-        if (status.dests.isEmpty()) {
+        if (status?.dests.isNullOrEmpty()) {
             Text("No saved routes. Record one, drive to the destination, then Save.", style = SmartMateType.bodySm, color = TextSecondary)
         }
-        status.dests.forEach { r ->
-            val isSelected = r.i == status.dest
+        status?.dests.orEmpty().forEach { r ->
+            val isSelected = r.i == status?.dest
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -288,11 +342,11 @@ private fun RoutesCard(
                 Text((if (isSelected) "▶ " else "") + r.n, style = SmartMateType.titleMd, color = TextPrimary)
                 Text("${r.c} steps · ${r.q} QR checkpoints · delivered ${r.d}x", style = SmartMateType.bodySm, color = TextSecondary)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    CommandButton("Select", "route_select_${r.i}", enabled && c.editRoutes, Modifier.weight(1f)) {
+                    CommandButton("Select", "route_select_${r.i}", enabled && c?.editRoutes == true, Modifier.weight(1f)) {
                         onCommand("select", r.n, listOf("i" to r.i.toString()))
                     }
                     CommandButton("Map", "route_map_${r.i}", reachable, Modifier.weight(1f)) { onShowMap(r.i) }
-                    CommandButton("Delete", "route_delete_${r.i}", enabled && c.editRoutes, Modifier.weight(1f), danger = true) {
+                    CommandButton("Delete", "route_delete_${r.i}", enabled && c?.editRoutes == true, Modifier.weight(1f), danger = true) {
                         onCommand("delete", r.n, listOf("i" to r.i.toString()))
                     }
                 }
@@ -320,9 +374,16 @@ private fun CommandButton(
 
 // ------------------------------------------------------------------------------------------ receiver code
 @Composable
-private fun ReceiverCodeCard(status: RoverFirmwareStatus) {
-    val d = status.d
+private fun ReceiverCodeCard(status: RoverFirmwareStatus?) {
     PanelCard("RECEIVER CODE") {
+        if (status == null) {
+            Text(
+                "The rover has not reported yet. The code appears here when the rover arrives.",
+                style = SmartMateType.bodySm, color = TextSecondary
+            )
+            return@PanelCard
+        }
+        val d = status.d
         when {
             status.managed -> Text(
                 "Cloud-managed: the code is shown only to the assigned recipient, not on this console.",
@@ -354,15 +415,58 @@ private fun ReceiverCodeCard(status: RoverFirmwareStatus) {
 
 // ------------------------------------------------------------------------------------------ camera
 @Composable
-private fun CameraCard(status: RoverFirmwareStatus, frame: ByteArray?, on: Boolean, onToggle: (Boolean) -> Unit) {
+private fun CameraCard(
+    status: RoverFirmwareStatus?,
+    frame: ByteArray?,
+    on: Boolean,
+    onToggle: (Boolean) -> Unit,
+    apiClient: ApiClient
+) {
+    // The rover's own camera is on the rover's Wi-Fi, which the phone may not
+    // be on. The backend can reach the rover, so the frame is asked for there
+    // when the direct link has nothing.
+    var backendFrame by remember { mutableStateOf<ByteArray?>(null) }
+    LaunchedEffect(on) {
+        backendFrame = null
+        if (!on) return@LaunchedEffect
+        while (isActive) {
+            backendFrame = try {
+                withContext(Dispatchers.IO) {
+                    apiClient.getService().getCameraFrame().use { it.bytes() }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+            delay(700)
+        }
+    }
+    val shown = frame ?: backendFrame
     PanelCard("CAMERA") {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Switch(checked = on, onCheckedChange = onToggle, modifier = Modifier.testTag("camera_switch"))
             Text("Show the rover's phone camera", style = SmartMateType.bodyMd)
         }
+        if (!on) {
+            // The design's empty camera state: no feed, stated plainly.
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                modifier = Modifier.testTag("camera_no_feed")
+            ) {
+                Icon(
+                    imageVector = Icons.Default.VideocamOff,
+                    contentDescription = null,
+                    tint = TextTertiary,
+                    modifier = Modifier.size(20.dp)
+                )
+                Text("No camera feed", style = SmartMateType.bodyMd, color = TextSecondary)
+            }
+        }
         if (on) {
-            val bitmap = remember(frame) {
-                frame?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }
+            val bitmap = remember(shown) {
+                shown?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }
             }
             if (bitmap != null) {
                 Image(
@@ -382,7 +486,7 @@ private fun CameraCard(status: RoverFirmwareStatus, frame: ByteArray?, on: Boole
             }
         }
         Text(
-            text = "mounted phone ${if (status.pcam) "sending" else "not sending"} · ESP32-CAM ${if (status.q.cam) "online" else "offline"}",
+            text = "mounted phone ${if (status?.pcam == true) "sending" else "not sending"} · ESP32-CAM ${if (status?.q?.cam == true) "online" else "offline"}",
             style = SmartMateType.monoSm,
             color = TextSecondary
         )
@@ -391,8 +495,12 @@ private fun CameraCard(status: RoverFirmwareStatus, frame: ByteArray?, on: Boole
 
 // ------------------------------------------------------------------------------------------ log
 @Composable
-private fun EventLogCard(status: RoverFirmwareStatus) {
-    PanelCard("EVENT LOG") {
+private fun EventLogCard(status: RoverFirmwareStatus?) {
+    PanelCard("COMPACT EVENT LOG") {
+        if (status == null) {
+            Text("The rover has not reported yet.", style = SmartMateType.bodySm, color = TextSecondary)
+            return@PanelCard
+        }
         if (status.log.isEmpty()) Text("No events yet.", style = SmartMateType.bodySm, color = TextSecondary)
         status.log.asReversed().take(30).forEach {
             Text(it, style = SmartMateType.monoSm, color = TextPrimary)

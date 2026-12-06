@@ -11,7 +11,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Route
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -34,6 +36,7 @@ import com.example.robotoperator.data.api.ApiErrorParser
 import com.example.robotoperator.data.model.CreateDestinationRequest
 import com.example.robotoperator.data.model.Destination
 import com.example.robotoperator.data.model.RouteMap
+import com.example.robotoperator.data.model.UpdateDestinationRequest
 import com.example.robotoperator.data.robot.StopRules
 import com.example.robotoperator.state.RobotStateHolder
 import com.example.robotoperator.ui.components.StatusBadge
@@ -48,7 +51,6 @@ fun DestinationsScreen(
     var destinations by remember { mutableStateOf<List<Destination>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var actionError by remember { mutableStateOf<String?>(null) }
-    var showOnlyHome by remember { mutableStateOf(false) }
 
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
     var addName by rememberSaveable { mutableStateOf("") }
@@ -59,6 +61,11 @@ fun DestinationsScreen(
     var pendingDelete by remember { mutableStateOf<Destination?>(null) }
     var deleting by remember { mutableStateOf(false) }
     var deleteError by remember { mutableStateOf<String?>(null) }
+    // Renaming a route label in the app.
+    var renameTarget by remember { mutableStateOf<Destination?>(null) }
+    var renameText by rememberSaveable { mutableStateOf("") }
+    var renaming by remember { mutableStateOf(false) }
+    var renameError by remember { mutableStateOf<String?>(null) }
 
     // The physical rover drives saved timed routes, not map coordinates.
     var roverRobotId by remember { mutableStateOf<String?>(null) }
@@ -67,6 +74,7 @@ fun DestinationsScreen(
     var syncingRoutes by remember { mutableStateOf(false) }
     var syncMessage by remember { mutableStateOf<String?>(null) }
     var routeMaps by remember { mutableStateOf<List<RouteMap>>(emptyList()) }
+    // The design's slot list is the whole screen; the floor plan is not shown.
     var showAddStop by rememberSaveable { mutableStateOf(false) }
     var markerStop by remember { mutableStateOf<Destination?>(null) }
     val scope = rememberCoroutineScope()
@@ -112,38 +120,9 @@ fun DestinationsScreen(
         }
     }
 
-    val filteredDestinations = remember(destinations, showOnlyHome) {
-        if (showOnlyHome) destinations.filter { it.is_home } else destinations
-    }
+    val filteredDestinations = remember(destinations) { destinations }
 
     Scaffold(
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = {
-                    addName = ""
-                    formError = null
-                    addIsHome = false
-                    showAddDialog = true
-                },
-                containerColor = ActionBlue,
-                contentColor = PureWhite,
-                shape = RoundedCornerShape(Radius.md),
-                modifier = Modifier.testTag("add_destination_fab")
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = Spacing.lg),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = "Add Destination",
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Add destination", style = SmartMateType.labelLg)
-                }
-            }
-        },
         containerColor = SurfaceCanvas
     ) { innerPadding ->
         Column(
@@ -180,6 +159,23 @@ fun DestinationsScreen(
                 )
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(
+                        onClick = {
+                            addName = ""
+                            formError = null
+                            showAddDialog = true
+                        },
+                        modifier = Modifier.testTag("add_destination_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = ActionBlue
+                        )
+                        Spacer(modifier = Modifier.width(Spacing.xs))
+                        Text("Add destination", style = SmartMateType.labelMd, color = ActionBlue)
+                    }
                     if (roverRobotId != null) {
                         TextButton(
                             onClick = { showAddStop = true },
@@ -225,16 +221,6 @@ fun DestinationsScreen(
                 }
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                FilterChip(
-                    selected = showOnlyHome,
-                    onClick = { showOnlyHome = !showOnlyHome },
-                    label = { Text("Home only", style = SmartMateType.labelMd) },
-                    shape = RoundedCornerShape(Radius.xs),
-                    modifier = Modifier.heightIn(min = 48.dp)
-                )
-            }
-
             if (!actionError.isNullOrBlank()) {
                 Box(
                     modifier = Modifier
@@ -274,17 +260,38 @@ fun DestinationsScreen(
                     }
                 }
                 filteredDestinations.isEmpty() -> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(Spacing.screen),
-                        contentAlignment = Alignment.Center
+                    // The design still lists the five slots when nothing is
+                    // synced yet, with the note under them.
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.sm)
                     ) {
-                        Text(
-                            text = if (showOnlyHome) "No home destinations found. Clear the filter to see all destinations." else "No destinations yet. Finish a mapping session, then add a named destination.",
-                            style = SmartMateType.bodyMd,
-                            color = TextSecondary
-                        )
+                        (0 until 5).forEach { slot ->
+                            item(key = "slot_$slot") {
+                                SlotRow(
+                                    slot = slot,
+                                    members = emptyList(),
+                                    onPrintMarker = { dest -> markerStop = dest },
+                                    onDelete = { dest ->
+                                        deleteError = null
+                                        pendingDelete = dest
+                                    },
+                                    onAssign = {
+                                        addName = ""
+                                        formError = null
+                                        addRouteSlot = slot.toString()
+                                        showAddDialog = true
+                                    }
+                                )
+                            }
+                        }
+                        item(key = "no_routes_note") {
+                            Text(
+                                text = "No routes synced. Start the rover, then sync.",
+                                style = SmartMateType.bodySm,
+                                color = TextSecondary
+                            )
+                        }
                     }
                 }
                 else -> {
@@ -292,146 +299,62 @@ fun DestinationsScreen(
                         modifier = Modifier.fillMaxSize(),
                         verticalArrangement = Arrangement.spacedBy(Spacing.sm)
                     ) {
-                        item(key = "floor_plan") { FloorPlan(routeMaps) }
-                        // Routes in slot order, each route's stops in the order the rover passes them.
-                        val groups = StopRules.grouped(filteredDestinations)
-                        groups.forEach { (slot, members) ->
-                            if (slot != null && members.size > 1) {
-                                item(key = "route_header_$slot") {
-                                    Text(
-                                        text = "Route slot $slot - ${members.size} stops",
-                                        style = SmartMateType.labelMono,
-                                        color = TextSecondary
-                                    )
-                                }
-                            }
-                            items(members, key = { it.id }) { dest ->
-                            Card(
-                                shape = RoundedCornerShape(Radius.md),
-                                colors = CardDefaults.cardColors(containerColor = PureWhite),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
-                                    .testTag("destination_card_${dest.id}")
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(Spacing.lg)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        // Slot badge: the rover route is
-                                        // identified by the slot number.
-                                        dest.route_slot?.let { slot ->
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(36.dp)
-                                                    .clip(RoundedCornerShape(Radius.md))
-                                                    .background(SurfaceCanvas)
-                                                    .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
-                                                    .testTag("destination_slot_$slot"),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text(
-                                                    text = slot.toString(),
-                                                    style = SmartMateType.monoSm,
-                                                    color = TextPrimary
-                                                )
-                                            }
-                                        }
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Text(
-                                                    text = dest.name,
-                                                    style = SmartMateType.titleMd,
-                                                    color = TextPrimary
-                                                )
-                                                if (dest.is_home) {
-                                                    Spacer(modifier = Modifier.width(6.dp))
-                                                    StatusBadge(status = "HOME")
-                                                }
-                                            }
-                                            Text(
-                                                text = if (StopRules.stopLine(dest) != null) {
-                                                    buildString {
-                                                        append(StopRules.stopLine(dest))
-                                                        StopRules.stateLabel(dest.stop_state)?.let { append(" - $it") }
-                                                    }
-                                                } else if (dest.route_slot != null) {
-                                                    buildString {
-                                                        append("${dest.route_steps ?: 0} STEPS")
-                                                        val checkpoints = dest.route_checkpoints ?: 0
-                                                        if (checkpoints > 0) {
-                                                            append(" - $checkpoints CHECKPOINTS")
-                                                        }
-                                                        dest.route_room?.let { append(" - ROOM $it") }
-                                                    }
-                                                } else {
-                                                    "Map: ${dest.map_id ?: "default"}"
-                                                },
-                                                style = SmartMateType.monoSm,
-                                                color = TextSecondary
-                                            )
-                                        }
-
-                                        if (StopRules.isStop(dest)) {
-                                            TextButton(
-                                                onClick = { markerStop = dest },
-                                                modifier = Modifier.testTag("marker_button_${dest.id}")
-                                            ) { Text("Marker", style = SmartMateType.labelMd) }
-                                        }
-                                        IconButton(
-                                            onClick = {
-                                                deleteError = null
-                                                pendingDelete = dest
-                                            },
-                                            enabled = !dest.is_home,
-                                            modifier = Modifier.size(48.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.Delete,
-                                                contentDescription = if (dest.is_home) "Home destination cannot be deleted" else "Delete ${dest.name}",
-                                                tint = StatusRed,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
+                        // The design lists the five route slots in order. A slot
+                        // with no route yet shows as unassigned.
+                        (0 until 5).forEach { slot ->
+                            val members = filteredDestinations.filter { it.route_slot == slot }
+                            item(key = "slot_$slot") {
+                                SlotRow(
+                                    slot = slot,
+                                    members = members,
+                                    onPrintMarker = { dest -> markerStop = dest },
+                                    onDelete = { dest ->
+                                        deleteError = null
+                                        pendingDelete = dest
+                                    },
+                                    onAssign = {
+                                        addName = ""
+                                        formError = null
+                                        addRouteSlot = slot.toString()
+                                        showAddDialog = true
+                                    },
+                                    onRename = { dest ->
+                                        renameText = dest.name
+                                        renameError = null
+                                        renameTarget = dest
                                     }
-
-                                    // Coordinates only mean something for a
-                                    // map waypoint. A rover route is a slot.
-                                    if (dest.route_slot == null) {
-                                        Spacer(modifier = Modifier.height(8.dp))
-
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .background(SurfaceCanvas, RoundedCornerShape(Radius.xs))
-                                                .padding(horizontal = Spacing.sm, vertical = Spacing.xs),
-                                            horizontalArrangement = Arrangement.SpaceBetween
-                                        ) {
-                                            Text(
-                                                text = "x: ${"%.2f".format(dest.x)}m",
-                                                style = SmartMateType.monoSm,
-                                                color = TextSecondary
-                                            )
-                                            Text(
-                                                text = "y: ${"%.2f".format(dest.y)}m",
-                                                style = SmartMateType.monoSm,
-                                                color = TextSecondary
-                                            )
-                                            Text(
-                                                text = "θ: ${"%.2f".format(dest.theta)}rad",
-                                                style = SmartMateType.monoSm,
-                                                color = TextSecondary
-                                            )
-                                        }
-                                    }
-                                }
+                                )
                             }
+                        }
+                        // The design's empty-state note.
+                        if (filteredDestinations.none { it.route_slot != null }) {
+                            item(key = "no_routes_note") {
+                                Text(
+                                    text = "No routes synced. Start the rover, then sync.",
+                                    style = SmartMateType.bodySm,
+                                    color = TextSecondary
+                                )
+                            }
+                        }
+                        // Destinations that are not a saved route slot.
+                        val loose = filteredDestinations.filter { it.route_slot == null }
+                        if (loose.isNotEmpty()) {
+                            item(key = "loose_header") {
+                                Text(
+                                    text = "MAP DESTINATIONS",
+                                    style = SmartMateType.labelMono,
+                                    color = TextSecondary
+                                )
+                            }
+                            items(loose, key = { it.id }) { dest ->
+                                DestinationCard(
+                                    dest = dest,
+                                    onPrintMarker = { markerStop = dest },
+                                    onDelete = {
+                                        deleteError = null
+                                        pendingDelete = dest
+                                    }
+                                )
                             }
                         }
                     }
@@ -572,6 +495,278 @@ fun DestinationsScreen(
                     }
                 }
             )
+        }
+
+        // Renaming a route label in the app.
+        renameTarget?.let { target ->
+            AlertDialog(
+                onDismissRequest = { if (!renaming) renameTarget = null },
+                title = { Text("Rename ${target.name}") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        OutlinedTextField(
+                            value = renameText,
+                            onValueChange = { renameText = it },
+                            label = { Text("Name") },
+                            singleLine = true,
+                            enabled = !renaming,
+                            isError = renameText.length > 100,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text(
+                            "This renames the route in the app. The rover keeps the name it has in its own memory.",
+                            style = SmartMateType.bodySm,
+                            color = TextSecondary
+                        )
+                        renameError?.let { Text(it, color = StatusRed, style = SmartMateType.bodySm) }
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        enabled = renameText.isNotBlank() && !renaming,
+                        onClick = {
+                            renaming = true
+                            renameError = null
+                            scope.launch {
+                                try {
+                                    apiClient.getService().updateDestination(
+                                        target.id,
+                                        UpdateDestinationRequest(name = renameText.trim())
+                                    )
+                                    renameTarget = null
+                                    loadDestinations()
+                                } catch (e: CancellationException) { throw e
+                                } catch (e: Exception) {
+                                    renameError = ApiErrorParser.parse(e).message
+                                } finally { renaming = false }
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = ActionBlue)
+                    ) { Text(if (renaming) "Saving…" else "Save") }
+                },
+                dismissButton = {
+                    TextButton(enabled = !renaming, onClick = { renameTarget = null }) {
+                        Text("Cancel")
+                    }
+                }
+            )
+        }
+    }
+}
+
+/**
+ * One route slot from the design's slot list.
+ *
+ * The rover identifies a saved route by its slot number, so the slot is the
+ * heading and the stops of that route are named under it.
+ */
+@Composable
+private fun SlotRow(
+    slot: Int,
+    members: List<Destination>,
+    onPrintMarker: (Destination) -> Unit,
+    onDelete: (Destination) -> Unit,
+    onAssign: () -> Unit,
+    onRename: (Destination) -> Unit = {}
+) {
+    Card(
+        shape = RoundedCornerShape(Radius.md),
+        colors = CardDefaults.cardColors(containerColor = PureWhite),
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
+            .testTag("slot_card_$slot")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(Spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(Radius.md))
+                        .background(SurfaceCanvas)
+                        .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
+                        .testTag("destination_slot_$slot"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = slot.toString(),
+                        style = SmartMateType.monoSm,
+                        color = TextPrimary
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = if (members.isEmpty()) "— Unassigned" else members.first().name,
+                            style = SmartMateType.titleMd,
+                            color = if (members.isEmpty()) TextSecondary else TextPrimary,
+                            modifier = Modifier.clickable(enabled = members.isNotEmpty()) {
+                                members.firstOrNull()?.let { onRename(it) }
+                            }
+                        )
+                        if (members.any { it.is_home }) {
+                            Spacer(modifier = Modifier.width(6.dp))
+                            StatusBadge(status = "HOME")
+                        }
+                    }
+                    if (members.isNotEmpty()) {
+                        Text(
+                            text = slotRouteLine(members),
+                            style = SmartMateType.monoSm,
+                            color = TextSecondary
+                        )
+                    }
+                }
+
+                if (members.isEmpty()) {
+                    TextButton(
+                        onClick = onAssign,
+                        modifier = Modifier.testTag("assign_slot_$slot")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Route,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = ActionBlue
+                        )
+                        Spacer(modifier = Modifier.width(Spacing.xs))
+                        Text("Assign", style = SmartMateType.labelMd, color = ActionBlue)
+                    }
+                }
+            }
+
+            members.forEach { dest ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = StopRules.stopLine(dest) ?: dest.name,
+                        style = SmartMateType.bodySm,
+                        color = TextSecondary
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (StopRules.isStop(dest)) {
+                            TextButton(
+                                onClick = { onPrintMarker(dest) },
+                                modifier = Modifier.testTag("marker_button_${dest.id}")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.QrCode2,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                    tint = ActionBlue
+                                )
+                                Spacer(modifier = Modifier.width(Spacing.xs))
+                                Text("Print marker", style = SmartMateType.labelMd, color = ActionBlue)
+                            }
+                        }
+                        IconButton(
+                            onClick = { onDelete(dest) },
+                            enabled = !dest.is_home,
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Delete,
+                                contentDescription = if (dest.is_home) "Home destination cannot be deleted" else "Delete ${dest.name}",
+                                tint = StatusRed,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** "24 steps · 4 checkpoints · Room 101" for one saved route slot. */
+private fun slotRouteLine(members: List<Destination>): String {
+    val route = members.firstOrNull { it.route_steps != null } ?: members.first()
+    val steps = route.route_steps ?: 0
+    val checkpoints = route.route_checkpoints ?: 0
+    return buildString {
+        append("$steps steps")
+        if (checkpoints > 0) append(" · $checkpoints checkpoints")
+        route.route_room?.let { append(" · Room $it") }
+    }
+}
+
+/** A map destination that is not a saved route slot. */
+@Composable
+private fun DestinationCard(
+    dest: Destination,
+    onPrintMarker: (Destination) -> Unit,
+    onDelete: (Destination) -> Unit
+) {
+    Card(
+        shape = RoundedCornerShape(Radius.md),
+        colors = CardDefaults.cardColors(containerColor = PureWhite),
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
+            .testTag("destination_card_${dest.id}")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(Spacing.lg)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = dest.name,
+                        style = SmartMateType.titleMd,
+                        color = TextPrimary
+                    )
+                    Text(
+                        text = "Map: ${dest.map_id ?: "default"}",
+                        style = SmartMateType.monoSm,
+                        color = TextSecondary
+                    )
+                }
+                if (StopRules.isStop(dest)) {
+                    TextButton(
+                        onClick = { onPrintMarker(dest) },
+                        modifier = Modifier.testTag("marker_button_${dest.id}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.QrCode2,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = ActionBlue
+                        )
+                        Spacer(modifier = Modifier.width(Spacing.xs))
+                        Text("Print marker", style = SmartMateType.labelMd, color = ActionBlue)
+                    }
+                }
+                IconButton(
+                    onClick = { onDelete(dest) },
+                    enabled = !dest.is_home,
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = if (dest.is_home) "Home destination cannot be deleted" else "Delete ${dest.name}",
+                        tint = StatusRed,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
         }
     }
 }

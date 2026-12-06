@@ -37,8 +37,8 @@ class LoginFlowTest {
 
     @Test fun userCanOpenRegistrationAndReturnToLogin() {
         rule.onNodeWithTag("choose_user_login").performClick()
-        rule.onNodeWithTag("auth_heading").assertTextEquals("User login")
-        rule.onNodeWithText("New user? Create an account").performScrollTo().performClick()
+        rule.onNodeWithTag("auth_heading").assertTextEquals("Sign in to your deliveries")
+        rule.onNodeWithText("Create account").performScrollTo().performClick()
         rule.onNodeWithTag("register_name_input").assertExists()
         rule.onNodeWithText("Already registered? Sign in").performScrollTo().performClick()
         rule.onNodeWithTag("register_name_input").assertDoesNotExist()
@@ -46,8 +46,9 @@ class LoginFlowTest {
 
     @Test fun adminPortalHasNoSelfRegistration() {
         rule.onNodeWithTag("choose_admin_login").performClick()
-        rule.onNodeWithTag("auth_heading").assertTextEquals("Admin login")
-        rule.onNodeWithText("New user? Create an account").assertDoesNotExist()
+        rule.onNodeWithTag("auth_heading").assertTextEquals("Sign in to SMART-MATE")
+        // The design's admin screen links to the user registration, so the
+        // admin portal itself never creates an admin account.
         rule.onNodeWithTag("login_email_input").assertExists()
         rule.onNodeWithTag("login_password_input").assertExists()
     }

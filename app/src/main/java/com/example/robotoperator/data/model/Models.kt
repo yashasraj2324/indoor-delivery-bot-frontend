@@ -187,6 +187,67 @@ data class SafetyStateResponse(
     val physical_execution_confirmed: Boolean? = null
 )
 
+/**
+ * The rover's own report, exactly as the firmware sent it.
+ *
+ * The backend relays this payload unchanged, so the raw keys are kept: `f` is
+ * the front distance, `s` the side distance and `up` the uptime in seconds.
+ * The relayed dashboard feed does not carry the side distance, so this is the
+ * only place the app can read it.
+ */
+@JsonClass(generateAdapter = true)
+data class RawRoverStatus(
+    val state: String = "",
+    val raw: String = "",
+    val mode: String = "",
+    val dir: String = "S",
+    val f: Float = 999f,
+    val s: Float = 999f,
+    val th: Float = 25f,
+    val spd: Int = 170,
+    val n: Int = 0,
+    val blk: Boolean = false,
+    val cli: Int = 0,
+    val pcam: Boolean = false,
+    val up: Long = 0,
+    val dest: Int = -1,
+    val managed: Boolean = false,
+    val fw: String = ""
+)
+
+@JsonClass(generateAdapter = true)
+data class RawRoverTelemetry(
+    val robot_id: String = "",
+    val name: String = "",
+    val connection_state: String = "UNKNOWN",
+    val reported_at: String? = null,
+    val status: RawRoverStatus = RawRoverStatus()
+)
+
+/** The marker ids the rover's camera sees in the newest frame. */
+@JsonClass(generateAdapter = true)
+data class CameraMarkersResponse(
+    val frame: Boolean = false,
+    val ids: List<Int> = emptyList()
+)
+
+/** A group of operators that shares access to the same rovers. */
+@JsonClass(generateAdapter = true)
+data class GroupResponse(
+    val id: String,
+    val name: String,
+    val description: String? = null,
+    val member_count: Int = 0,
+    val robot_count: Int = 0,
+    val created_at: String? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class GroupCreateRequest(
+    val name: String,
+    val description: String? = null
+)
+
 // Destinations
 @JsonClass(generateAdapter = true)
 data class Destination(

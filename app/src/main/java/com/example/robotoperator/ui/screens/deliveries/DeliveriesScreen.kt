@@ -74,6 +74,8 @@ fun DeliveriesScreen(
     var pendingAction by remember { mutableStateOf<Pair<DeliveryAction, String>?>(null) }
     var isExecutingAction by remember { mutableStateOf(false) }
     var actionError by remember { mutableStateOf<String?>(null) }
+    // The design's receipt card: the code the recipient reads off the rover.
+    var verificationCode by rememberSaveable { mutableStateOf("") }
     val searchFiltered = deliveries.filter { search.isBlank() ||
         it.id.contains(search, true) || it.destination_name.orEmpty().contains(search, true) || it.source_name.orEmpty().contains(search, true) ||
         (if (isDeliveryLifecycleComplete(it)) "Completed" else it.status).contains(search, true) }
@@ -124,6 +126,34 @@ fun DeliveriesScreen(
 
     LaunchedEffect(currentUser?.role) {
         loadData()
+    }
+
+    // The design's "Confirm" on the receipt card: it records the hand-over on
+    // the delivery that is waiting for it. The code itself is verified by the
+    // rover, so it is shown to the operator but never sent as a secret.
+    fun onConfirmReceipt() {
+        val target = deliveries.firstOrNull {
+            !isDeliveryLifecycleComplete(it) && it.status.equals("ARRIVED", ignoreCase = true)
+        }
+        if (target == null) {
+            actionError = "No delivery is waiting for a receipt confirmation."
+            return
+        }
+        scope.launch {
+            isExecutingAction = true
+            actionError = null
+            try {
+                apiClient.getService().confirmPickupDelivery(target.id)
+                verificationCode = ""
+                loadData()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Exception) {
+                actionError = ApiErrorParser.parse(t).message
+            } finally {
+                isExecutingAction = false
+            }
+        }
     }
 
     Scaffold(
@@ -264,6 +294,26 @@ fun DeliveriesScreen(
                             style = SmartMateType.bodySm,
                             color = TextSecondary
                         )
+                        OutlinedTextField(
+                            value = verificationCode,
+                            onValueChange = { verificationCode = it.filter { c -> c.isDigit() }.take(4) },
+                            label = { Text("Verification code (optional)") },
+                            singleLine = true,
+                            enabled = !isExecutingAction,
+                            modifier = Modifier.fillMaxWidth().testTag("verification_code_input")
+                        )
+                        Button(
+                            onClick = { onConfirmReceipt() },
+                            enabled = !isExecutingAction,
+                            shape = RoundedCornerShape(Radius.sm),
+                            colors = ButtonDefaults.buttonColors(containerColor = ActionBlue),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("verification_confirm_button")
+                        ) {
+                            Text("Confirm", style = SmartMateType.labelLg)
+                        }
                     }
                 }
             }
@@ -293,7 +343,7 @@ fun DeliveriesScreen(
                             text = if (errorMessage != null) "Deliveries could not be loaded. Tap Retry to try again." else if (search.isNotBlank()) "No matching deliveries. Try a different search." else when (statusFilter) {
                                 "ACTIVE" -> "No deliveries waiting on an action."
                                 "COMPLETED" -> "No completed deliveries yet."
-                                else -> if (isAdmin) "No deliveries yet. Create a delivery to choose its destination." else "No deliveries assigned to your account yet."
+                                else -> if (isAdmin) "No deliveries yet — Create a delivery to assign a saved route slot." else "No deliveries assigned to your account yet."
                             },
                             style = SmartMateType.bodyMd,
                             color = TextSecondary
@@ -374,19 +424,12 @@ fun DeliveriesScreen(
                                         )
                                     }
 
-                                    Text(
-                                        text = "ROVER  ${robotStatus.name.ifBlank { delivery.robot_id.orEmpty() }}",
-                                        style = SmartMateType.monoSm,
-                                        color = TextTertiary,
-                                        maxLines = 1
-                                    )
-
-                                    DeliveryProgressRail(delivery)
-
                                     nextStepHint(delivery)?.let { hint ->
+                                        // The design's user card numbers the step;
+                                        // the admin card shows the plain hint.
                                         val stepNo = deliveryLifecycleIndex(delivery) + 1
                                         Text(
-                                            text = "Step $stepNo/8 · $hint",
+                                            text = if (isAdmin) hint else "Step $stepNo/8 · $hint",
                                             style = SmartMateType.bodySm,
                                             color = TextSecondary
                                         )

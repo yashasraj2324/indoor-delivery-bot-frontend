@@ -66,7 +66,8 @@ object RoverActions {
     }
 
     /** A line explaining why the rover cannot take new route commands right now, or null. */
-    fun blockedReason(s: RoverFirmwareStatus): String? = when {
+    fun blockedReason(s: RoverFirmwareStatus?): String? = when {
+        s == null -> "The rover has not reported yet."
         rawState(s) == "ESTOP" -> "Emergency stop is active. Reset it from the console first."
         s.blk -> "The rover is waiting for an obstacle to clear."
         else -> null

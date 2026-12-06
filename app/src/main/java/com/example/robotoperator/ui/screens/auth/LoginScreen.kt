@@ -42,6 +42,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,6 +61,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.robotoperator.data.api.ApiClient
 import com.example.robotoperator.data.prefs.ServerSettingsStore
 import com.example.robotoperator.state.AuthManager
 import com.example.robotoperator.ui.components.StatusBadge
@@ -106,6 +108,16 @@ fun LoginScreen(
     val authError by authManager.authError.collectAsState()
     val scope = rememberCoroutineScope()
     val isAdmin = selectedRole == "ADMIN"
+    // The design's footer states the backend's state, so it is probed rather
+    // than assumed: "ONLINE" only when the health endpoint answers.
+    var backendOnline by remember { mutableStateOf(false) }
+    LaunchedEffect(settingsStore.serverUrl) {
+        backendOnline = false
+        if (!settingsStore.isConfigured) return@LaunchedEffect
+        backendOnline = runCatching {
+            ApiClient(settingsStore).getService().checkHealth().status == "ok"
+        }.getOrDefault(false)
+    }
 
     fun chooseRole(role: String?) {
         if (loading) return
@@ -228,12 +240,12 @@ fun LoginScreen(
                                 onTogglePassword = { showPassword = !showPassword },
                                 loading = loading,
                                 error = validationError ?: authError,
-                                heading = if (isAdmin) "Admin login" else if (registering) "Create your user account" else "User login",
+                                heading = if (isAdmin) "Sign in to SMART-MATE" else if (registering) "Create your user account" else "Sign in to your deliveries",
                                 eyebrow = if (isAdmin) "ADMIN SIGN IN" else if (registering) "CREATE ACCOUNT" else "USER SIGN IN",
                                 description = if (isAdmin) {
                                     "Credentials are verified by the FastAPI backend. Role permissions are assigned server-side."
                                 } else {
-                                    "Sign in to view and manage your deliveries."
+                                    "View deliveries assigned to you and confirm receipt using the rover code."
                                 },
                                 onSubmit = { submit() },
                                 onToggleRegistering = {
@@ -242,7 +254,16 @@ fun LoginScreen(
                                     validationError = null
                                     authManager.clearError()
                                 },
-                                onChangeAccountType = { leavePortal() }
+                                onChangeAccountType = { leavePortal() },
+                                // The design's admin screen links to the user
+                                // registration, so the account is created there.
+                                onSwitchToUserRegistration = {
+                                    selectedRole = "USER"
+                                    registering = true
+                                    password = ""
+                                    validationError = null
+                                    authManager.clearError()
+                                }
                             )
                         }
                     }
@@ -274,7 +295,11 @@ fun LoginScreen(
                         )
                     }
                     StatusBadge(
-                        status = if (settingsStore.isConfigured) "CONFIGURED" else "NOT SET"
+                        status = when {
+                            !settingsStore.isConfigured -> "NOT SET"
+                            backendOnline -> "ONLINE"
+                            else -> "OFFLINE"
+                        }
                     )
                 }
             }
@@ -384,7 +409,8 @@ private fun PortalForm(
     description: String,
     onSubmit: () -> Unit,
     onToggleRegistering: () -> Unit,
-    onChangeAccountType: () -> Unit
+    onChangeAccountType: () -> Unit,
+    onSwitchToUserRegistration: () -> Unit = {}
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
@@ -479,13 +505,24 @@ private fun PortalForm(
                         modifier = Modifier.size(18.dp)
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                        Text("Sign-in problem", style = SmartMateType.labelMd, color = StatusRed)
+                        Text(
+                            text = "Invalid credentials or insufficient role",
+                            style = SmartMateType.labelMd,
+                            color = StatusRed
+                        )
                         Text(
                             text = it,
                             style = SmartMateType.bodySm,
                             color = StatusRed,
                             modifier = Modifier.testTag("auth_error")
                         )
+                        if (isAdmin) {
+                            Text(
+                                text = "Check your email and password, or sign in via the User flow.",
+                                style = SmartMateType.bodySm,
+                                color = StatusRed
+                            )
+                        }
                     }
                 }
             }
@@ -505,7 +542,7 @@ private fun PortalForm(
                     )
                 } else {
                     Text(
-                        text = if (registering) "Create user account" else if (isAdmin) "Sign in as admin" else "Sign in as user",
+                        text = if (registering) "Create account" else "Sign in",
                         style = SmartMateType.labelLg
                     )
                 }
@@ -520,24 +557,40 @@ private fun PortalForm(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (registering) "Already registered?" else "Using User flow?",
+                        text = if (registering) "Already registered?" else "New lab member?",
                         style = SmartMateType.bodySm,
                         color = TextSecondary
                     )
                     TextButton(onClick = onToggleRegistering, enabled = !loading) {
                         Text(
-                            text = if (registering) "Already registered? Sign in" else "New user? Create an account",
+                            text = if (registering) "Already registered? Sign in" else "Create account",
                             style = SmartMateType.labelMd,
                             color = ActionBlue
                         )
                     }
                 }
             } else {
-                Text(
-                    text = "Admin accounts are created by an authorized administrator. Contact your organization if you need access.",
-                    style = SmartMateType.bodySm,
-                    color = TextSecondary
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Using User flow?",
+                        style = SmartMateType.bodySm,
+                        color = TextSecondary
+                    )
+                    TextButton(
+                        onClick = onSwitchToUserRegistration,
+                        enabled = !loading
+                    ) {
+                        Text(
+                            text = "Create account",
+                            style = SmartMateType.labelMd,
+                            color = ActionBlue
+                        )
+                    }
+                }
             }
         }
 

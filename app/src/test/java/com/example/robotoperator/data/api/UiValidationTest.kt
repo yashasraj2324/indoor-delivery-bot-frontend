@@ -71,7 +71,7 @@ class UiValidationTest {
             listOf(DeliveryStepState.DONE, DeliveryStepState.CURRENT, DeliveryStepState.TODO, DeliveryStepState.TODO),
             deliverySteps(atSource).map { it.state }
         )
-        assertEquals("Next: confirm the package is loaded", nextStepHint(atSource))
+        assertEquals("At pickup / confirm loading", nextStepHint(atSource))
         assertEquals(DeliveryAction.CONFIRM_LOADING, nextDeliveryAction(atSource))
         assertNull(nextDeliveryAction(Delivery("d", status = "GO_TO_DESTINATION")))
     }

@@ -2,6 +2,7 @@ package com.example.robotoperator.ui.screens.more
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -35,7 +36,12 @@ private data class DemoCheck(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DemoScreen(apiClient: ApiClient, onNavigateBack: () -> Unit) {
+fun DemoScreen(
+    apiClient: ApiClient,
+    onNavigateBack: () -> Unit,
+    // The design's "Open" links go to the screen that proves each check.
+    onNavigateTo: (String) -> Unit = {}
+) {
     var robot by remember { mutableStateOf<RobotStatus?>(null) }
     var destinations by remember { mutableStateOf<List<Destination>>(emptyList()) }
     var deliveries by remember { mutableStateOf<List<Delivery>>(emptyList()) }
@@ -154,10 +160,10 @@ fun DemoScreen(apiClient: ApiClient, onNavigateBack: () -> Unit) {
             val pending = checks.filterNot { it.verified }
 
             if (verified.isNotEmpty()) {
-                ChecklistSection("VERIFIED (${verified.size})", verified)
+                ChecklistSection("VERIFIED (${verified.size})", verified, onNavigateTo)
             }
             if (pending.isNotEmpty()) {
-                ChecklistSection("NOT VERIFIED (${pending.size})", pending)
+                ChecklistSection("NOT VERIFIED (${pending.size})", pending, onNavigateTo)
             }
 
             Text(
@@ -177,7 +183,7 @@ fun DemoScreen(apiClient: ApiClient, onNavigateBack: () -> Unit) {
 }
 
 @Composable
-private fun ChecklistSection(title: String, checks: List<DemoCheck>) {
+private fun ChecklistSection(title: String, checks: List<DemoCheck>, onOpen: (String) -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -208,10 +214,14 @@ private fun ChecklistSection(title: String, checks: List<DemoCheck>) {
                         color = if (check.verified) TextSecondary else StatusAmber
                     )
                 }
+                // The design's link opens the screen that proves the check.
                 Text(
                     text = if (check.verified) "Open" else "Verify",
                     style = SmartMateType.labelMd,
-                    color = ActionBlue
+                    color = ActionBlue,
+                    modifier = Modifier
+                        .clickable { onOpen(check.target) }
+                        .testTag("demo_check_${check.target}")
                 )
             }
         }

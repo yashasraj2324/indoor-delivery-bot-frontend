@@ -43,6 +43,19 @@ interface ApiService {
     @GET("robot/status")
     suspend fun getRobotStatus(): RobotStatus
 
+    // The rover's own report, relayed unchanged. It carries the side distance
+    // and the uptime that the dashboard feed leaves out.
+    @GET("robot/telemetry")
+    suspend fun getRobotTelemetry(): RawRoverTelemetry
+
+    // The newest frame from the phone mounted on the rover.
+    @GET("robot/camera/frame.jpg")
+    suspend fun getCameraFrame(): okhttp3.ResponseBody
+
+    // The marker ids the rover's camera sees in the newest frame.
+    @GET("robot/camera/markers")
+    suspend fun getCameraMarkers(): CameraMarkersResponse
+
     // Points the backend at the rover. The app never drives the ESP32 itself.
     @GET("admin/robot-connection")
     suspend fun getRobotConnection(): RobotConnectionResponse
@@ -175,4 +188,38 @@ interface ApiService {
 
     @GET("admin/users/{user_id}/robots")
     suspend fun getUserRobots(@Path("user_id") userId: String): List<RobotAccessGrant>
+
+    // Groups: operators that share access to the same rovers.
+    @GET("admin/groups")
+    suspend fun getGroups(): List<GroupResponse>
+
+    @POST("admin/groups")
+    suspend fun createGroup(@Body body: GroupCreateRequest): GroupResponse
+
+    @DELETE("admin/groups/{group_id}")
+    suspend fun deleteGroup(@Path("group_id") groupId: String): Response<Unit>
+
+    @POST("admin/groups/{group_id}/members/{user_id}")
+    suspend fun addGroupMember(
+        @Path("group_id") groupId: String,
+        @Path("user_id") userId: String
+    ): Response<Unit>
+
+    @DELETE("admin/groups/{group_id}/members/{user_id}")
+    suspend fun removeGroupMember(
+        @Path("group_id") groupId: String,
+        @Path("user_id") userId: String
+    ): Response<Unit>
+
+    @POST("admin/groups/{group_id}/robots/{robot_id}")
+    suspend fun addGroupRobot(
+        @Path("group_id") groupId: String,
+        @Path("robot_id") robotId: String
+    ): Response<Unit>
+
+    @DELETE("admin/groups/{group_id}/robots/{robot_id}")
+    suspend fun removeGroupRobot(
+        @Path("group_id") groupId: String,
+        @Path("robot_id") robotId: String
+    ): Response<Unit>
 }

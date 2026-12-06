@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import com.example.robotoperator.data.api.ApiClient
 import com.example.robotoperator.data.model.isAdministratorRole
 import androidx.compose.ui.unit.dp
 import com.example.robotoperator.data.prefs.ServerSettingsStore
@@ -52,6 +53,14 @@ fun MoreScreen(
     val coroutineScope = rememberCoroutineScope()
     val currentUser by authManager.currentUser.collectAsState()
     var showLogoutDialog by remember { mutableStateOf(false) }
+    // The design's footer badge states the backend's state, so it is probed.
+    var backendOnline by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        backendOnline = runCatching {
+            ApiClient(settingsStore).getService().checkHealth().status == "ok"
+        }.getOrDefault(false)
+    }
 
     // Access grants can be changed by an admin while a USER session is open.
     // Refresh when this screen becomes active so the user does not need to log out.
@@ -72,53 +81,67 @@ fun MoreScreen(
         val isAdmin = isAdministratorRole(currentUser?.role)
         val grantedRobots by authManager.grantedRobots.collectAsState()
 
-        // Operator Profile Card
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(PureWhite, RoundedCornerShape(Radius.md))
-                .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
-                .padding(Spacing.lg)
+        // The design's header: the screen title and the signed-in role.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.md)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .background(ActionBlueSubtle),
-                        contentAlignment = Alignment.Center
+            Text(
+                text = "MORE",
+                style = SmartMateType.headlineSm,
+                color = TextPrimary
+            )
+            StatusBadge(status = currentUser?.role ?: "USER")
+        }
+
+        // The design shows the signed-in person on the user view only.
+        if (!isAdmin) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(PureWhite, RoundedCornerShape(Radius.md))
+                    .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
+                    .padding(Spacing.lg)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.md)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Person,
-                            contentDescription = null,
-                            tint = ActionBlue
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(ActionBlueSubtle),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Person,
+                                contentDescription = null,
+                                tint = ActionBlue
+                            )
+                        }
+
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(Spacing.xs)
+                        ) {
+                            Text(
+                                text = currentUser?.name ?: "Operator",
+                                style = SmartMateType.headlineSm,
+                                color = TextPrimary
+                            )
+                            Text(
+                                text = currentUser?.email ?: "operator@local",
+                                style = SmartMateType.bodySm,
+                                color = TextSecondary
+                            )
+                        }
+
+                        StatusBadge(status = currentUser?.role ?: "USER")
                     }
 
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(Spacing.xs)
-                    ) {
-                        Text(
-                            text = currentUser?.name ?: "Operator",
-                            style = SmartMateType.headlineSm,
-                            color = TextPrimary
-                        )
-                        Text(
-                            text = currentUser?.email ?: "operator@local",
-                            style = SmartMateType.bodySm,
-                            color = TextSecondary
-                        )
-                    }
-
-                    StatusBadge(status = currentUser?.role ?: "USER")
-                }
-
-                if (!isAdmin) {
                     HorizontalDivider(color = BorderHairline, thickness = 1.dp)
                     Text(
                         text = if (grantedRobots.isEmpty()) "Granted Robots: None (Ask an admin to grant access)" else "Granted Robots (${grantedRobots.size}): ${grantedRobots.joinToString { it.name.ifBlank { it.id.take(6) } }}",
@@ -186,7 +209,7 @@ fun MoreScreen(
                 MoreMenuItem(
                     icon = Icons.Default.Dns,
                     title = "Server Settings",
-                    subtitle = "Backend endpoint and environment",
+                    subtitle = if (isAdmin) "Backend endpoint and environment" else "View backend endpoint status",
                     tag = "menu_server_settings",
                     onClick = onNavigateToServerSettings
                 )
@@ -214,7 +237,18 @@ fun MoreScreen(
                 color = TextTertiary
             )
             Spacer(modifier = Modifier.width(Spacing.sm))
-            StatusBadge(status = "ONLINE")
+            // The badge states the backend's state, so it is probed.
+            StatusBadge(status = if (backendOnline) "ONLINE" else "OFFLINE")
+        }
+
+        // The design's note about what the user role sees; it is an admin note.
+        if (isAdmin) {
+            Text(
+                text = "User role shows Deliveries & Server Settings only.",
+                style = SmartMateType.bodySm,
+                color = TextTertiary,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 

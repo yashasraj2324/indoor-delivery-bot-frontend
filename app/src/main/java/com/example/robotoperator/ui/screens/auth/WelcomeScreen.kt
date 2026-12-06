@@ -30,6 +30,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,6 +42,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.robotoperator.data.api.ApiClient
 import com.example.robotoperator.data.prefs.ServerSettingsStore
 import com.example.robotoperator.ui.components.StatusBadge
 import com.example.ui.theme.ActionBlue
@@ -65,6 +71,17 @@ fun WelcomeScreen(
     onNavigateServerSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // The design's footer states the backend's state, so it is probed rather
+    // than assumed: "ONLINE" only when the health endpoint answers.
+    var backendOnline by remember { mutableStateOf(false) }
+    LaunchedEffect(settingsStore.serverUrl) {
+        backendOnline = false
+        if (!settingsStore.isConfigured) return@LaunchedEffect
+        backendOnline = runCatching {
+            ApiClient(settingsStore).getService().checkHealth().status == "ok"
+        }.getOrDefault(false)
+    }
+
     Surface(modifier = modifier.fillMaxSize(), color = SurfaceCanvas) {
         Column(
             modifier = Modifier
@@ -194,9 +211,13 @@ fun WelcomeScreen(
                             color = TextPrimary
                         )
                     }
-                    // "Configured" is the only fact this screen can state; reachability is not probed here.
+                    // The design shows the backend's state; it is probed, not assumed.
                     StatusBadge(
-                        status = if (settingsStore.isConfigured) "CONFIGURED" else "NOT SET"
+                        status = when {
+                            !settingsStore.isConfigured -> "NOT SET"
+                            backendOnline -> "ONLINE"
+                            else -> "OFFLINE"
+                        }
                     )
                 }
 

@@ -126,7 +126,7 @@ fun TwinScreen(
                             maxLines = 1
                         )
                         Text(
-                            text = "REPORTED TELEMETRY",
+                            text = "LAST SEEN ${robotStatus.last_seen ?: "never"}",
                             style = SmartMateType.monoSm,
                             color = TextSecondary,
                             maxLines = 1
@@ -151,8 +151,9 @@ fun TwinScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     StatusBadge(status = linkLabel(twinState.link))
+                    StatusBadge(status = "ONLINE")
                     Text(
-                        text = "MODE: ${robotStatus.control_mode.ifBlank { "UNKNOWN" }}",
+                        text = "MODE: ${robotStatus.control_mode.ifBlank { "UNKNOWN" }} · SLOT ${roverTelemetry.selected_route?.let { "%02d".format(it) } ?: "--"}",
                         style = SmartMateType.monoSm,
                         color = TextSecondary,
                         textAlign = TextAlign.End,

@@ -10,6 +10,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -28,6 +29,7 @@ import com.example.robotoperator.data.api.ApiClient
 import com.example.robotoperator.data.api.ApiErrorParser
 import com.example.robotoperator.data.model.Delivery
 import com.example.robotoperator.data.model.DeliveryAction
+import com.example.robotoperator.data.model.DeliveryHistoryItem
 import com.example.robotoperator.data.model.Destination
 import com.example.robotoperator.data.model.deliveryProgressIndex
 import com.example.robotoperator.data.model.deliveryProgressSteps
@@ -143,7 +145,7 @@ fun DeliveryDetailScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Delivery ${deliveryId.take(8)}",
+                        text = deliveryId.take(8).uppercase(),
                         style = SmartMateType.headlineSm,
                         color = TextPrimary
                     )
@@ -158,6 +160,32 @@ fun DeliveryDetailScreen(
                             contentDescription = "Back",
                             tint = TextPrimary
                         )
+                    }
+                },
+                actions = {
+                    // The design's overflow action on the detail header.
+                    var menuOpen by remember { mutableStateOf(false) }
+                    Box {
+                        IconButton(
+                            onClick = { menuOpen = true },
+                            modifier = Modifier.size(40.dp).testTag("delivery_overflow")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.MoreVert,
+                                contentDescription = "More actions",
+                                tint = TextSecondary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            DropdownMenuItem(
+                                text = { Text("Refresh", style = SmartMateType.bodyMd) },
+                                onClick = {
+                                    menuOpen = false
+                                    scope.launch { fetchDelivery() }
+                                }
+                            )
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -283,11 +311,6 @@ fun DeliveryDetailScreen(
                                 !d.recipient_email.isNullOrBlank() -> d.recipient_email
                                 else -> "Not recorded"
                             }
-                        )
-                        SummaryField(
-                            label = "DELIVERY ID",
-                            value = d.id,
-                            isMono = true
                         )
                     }
                 }
@@ -519,10 +542,10 @@ fun DeliveryDetailScreen(
                         availableActions.forEach { action ->
                             val isPrimary = action == primaryAction
                             val label = when (action) {
-                                DeliveryAction.DISPATCH -> "Send rover to pickup"
-                                DeliveryAction.CONFIRM_PICKUP -> "Confirm package received"
-                                DeliveryAction.CONFIRM_LOADING -> "Confirm package loaded"
-                                DeliveryAction.CANCEL -> "Request cancellation"
+                                DeliveryAction.DISPATCH -> "Dispatch"
+                                DeliveryAction.CONFIRM_PICKUP -> "Confirm pickup"
+                                DeliveryAction.CONFIRM_LOADING -> "Confirm loading"
+                                DeliveryAction.CANCEL -> "Cancel delivery"
                             }
                             val hint = when (action) {
                                 DeliveryAction.DISPATCH -> "Step 1 - the rover drives to the pickup point."
@@ -593,7 +616,7 @@ fun DeliveryDetailScreen(
                                 color = TextSecondary
                             )
                             Text(
-                                text = "On arrival, the recipient enters the 4-digit code shown on the rover display to confirm receipt in the app.",
+                                text = "Upon arrival at ${d.destination_name ?: "the destination"}, the recipient enters the 4-digit code shown on the rover display to confirm receipt in the app.",
                                 style = SmartMateType.bodyMd,
                                 color = TextPrimary
                             )
@@ -601,100 +624,52 @@ fun DeliveryDetailScreen(
                     }
                 }
 
-                // Delivery Details
+                // The design's audit trail: one row per recorded transition,
+                // the event name, the actor and the time.
                 Card(
                     shape = RoundedCornerShape(Radius.md),
                     colors = CardDefaults.cardColors(containerColor = PureWhite),
                     modifier = Modifier
                         .fillMaxWidth()
                         .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
+                        .testTag("delivery_audit_trail")
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = Spacing.screen, vertical = Spacing.md),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "DELIVERY DETAILS",
-                                style = SmartMateType.labelMono,
-                                color = TextSecondary
-                            )
-                            StatusBadge(status = if (isDeliveryLifecycleComplete(d)) "COMPLETED" else d.status)
-                        }
-
-                        HorizontalDivider(thickness = 1.dp, color = BorderHairline)
-
-                        KeyValRow(label = "Delivery ID", value = d.id, isMonospace = true)
-                        KeyValRow(label = "Pickup / Source", value = d.source_name ?: d.source_id ?: "Not recorded (legacy delivery)")
-                        if (!d.robot_id.isNullOrBlank()) {
-                            KeyValRow(label = "Robot ID", value = d.robot_id, isMonospace = true)
-                        }
-                        if (!d.destination_id.isNullOrBlank()) {
-                            KeyValRow(label = "Destination", value = d.destination_name ?: d.destination_id)
-                        }
-                        KeyValRow(
-                            label = "Verification",
-                            value = when (d.verification_method) {
-                                "rover_otp" -> "Recipient code verified on the rover"
-                                "app_confirmation" -> "Confirmed in this app by an operator"
-                                else -> "Not verified yet"
-                            }
+                        Text(
+                            text = "AUDIT TRAIL",
+                            style = SmartMateType.labelMono,
+                            color = TextSecondary,
+                            modifier = Modifier.padding(start = Spacing.screen, top = Spacing.md, end = Spacing.screen)
                         )
-                        if (!d.delivered_at.isNullOrBlank()) {
-                            KeyValRow(label = "Delivered At", value = d.delivered_at, isMonospace = true)
-                        }
-                        if (!d.created_at.isNullOrBlank()) {
-                            KeyValRow(label = "Created At", value = d.created_at, isMonospace = true)
-                        }
-                        d.physical_execution_confirmed?.let { confirmed ->
-                            KeyValRow(
-                                label = "Physical Execution Confirmed",
-                                value = confirmed.toString(),
-                                isMonospace = true
-                            )
-                        }
-                        d.cancellation_requested?.let { requested ->
-                            KeyValRow(
-                                label = "Cancellation Requested",
-                                value = requested.toString(),
-                                isMonospace = true
-                            )
-                        }
                         if (d.history.isEmpty()) {
-                            KeyValRow(
-                                label = "History Steps",
-                                value = "No transitions",
-                                isMonospace = true,
-                                showDivider = false
+                            Text(
+                                text = "No transitions recorded.",
+                                style = SmartMateType.bodySm,
+                                color = TextSecondary,
+                                modifier = Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.sm)
                             )
                         } else {
-                            Text(
-                                text = "AUDIT TRAIL",
-                                style = SmartMateType.labelMono,
-                                color = TextSecondary,
-                                modifier = Modifier.padding(start = Spacing.screen, top = Spacing.md, end = Spacing.screen)
-                            )
-                            d.history.forEach { transition ->
+                            d.history.reversed().forEach { transition ->
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(horizontal = Spacing.screen, vertical = 6.dp)
                                 ) {
                                     Text(
-                                        text = "${transition.from ?: "?"} → ${transition.to ?: "?"}",
+                                        text = transitionEventName(transition),
                                         style = SmartMateType.labelMd,
                                         color = TextPrimary
                                     )
                                     val details = listOfNotNull(
-                                        transition.timestamp,
-                                        transition.actor_id?.let { "Actor $it" },
-                                        transition.reason
+                                        transition.timestamp?.let { formatAuditTime(it) },
+                                        transition.actor_id?.let { "($it)" }
                                     )
                                     if (details.isNotEmpty()) {
-                                        Text(details.joinToString(" · "), style = SmartMateType.bodySm, color = TextSecondary)
+                                        Text(
+                                            details.joinToString(" "),
+                                            style = SmartMateType.bodySm,
+                                            color = TextSecondary
+                                        )
                                     }
                                 }
                             }
@@ -727,11 +702,31 @@ private fun SummaryField(
     }
 }
 
+/** The design's audit-trail event name for one recorded transition. */
+private fun transitionEventName(transition: DeliveryHistoryItem): String = when (transition.to?.uppercase()) {
+    "IDLE" -> "BOOKED"
+    "GO_TO_SOURCE" -> "DISPATCHED"
+    "AT_SOURCE" -> "LOADING_CONFIRMED"
+    "GO_TO_DESTINATION" -> "EN_ROUTE"
+    "ARRIVED" -> "ARRIVED_PICKUP"
+    "DELIVERED" -> "DELIVERED"
+    "RETURN_HOME" -> "RETURNING_HOME"
+    "HOME" -> "HOME"
+    "CANCELLED" -> "CANCELLED"
+    "EMERGENCY_STOP" -> "E-STOP_REQUESTED"
+    else -> transition.to ?: transition.from ?: "EVENT"
+}
+
+/** "09:24:03" from the backend's timestamp. */
+private fun formatAuditTime(raw: String): String {
+    val time = raw.substringAfter('T', "").takeIf { it.isNotBlank() }
+    return (time ?: raw).take(8).ifBlank { raw }
+}
+
 /**
  * The notice headline for the safety banner, derived only from the status the
  * backend reports. Null when the delivery is finished and no notice applies.
- */
-private fun currentDeliveryPhase(d: Delivery): String? = when (d.status.uppercase()) {
+ */private fun currentDeliveryPhase(d: Delivery): String? = when (d.status.uppercase()) {
     "IDLE" -> "Awaiting dispatch"
     "GO_TO_SOURCE" -> "Rover heading to pickup"
     "AT_SOURCE" -> "Awaiting loading confirmation"

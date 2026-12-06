@@ -149,16 +149,21 @@ fun RoverConsoleScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Column {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+                    ) {
                         Text(
                             text = "ROVER 3D CONSOLE",
                             style = SmartMateType.labelMono,
                             color = TextPrimary
                         )
-                        Text(
-                            text = "Live rover twin · the rover's own report",
-                            style = SmartMateType.bodySm,
-                            color = TextSecondary
+                        StatusBadge(
+                            status = when (twinState.link) {
+                                RoverLinkState.DIRECT -> "DIRECT"
+                                RoverLinkState.VIA_BACKEND -> "VIA BACKEND"
+                                RoverLinkState.UNREACHABLE -> "UNREACHABLE"
+                            }
                         )
                     }
                 },
@@ -210,19 +215,34 @@ fun RoverConsoleScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "${robotStatus.name.ifBlank { "SMART-MATE" }} · 3D TWIN",
-                        style = SmartMateType.labelMono,
-                        color = TextSecondary,
-                        maxLines = 1
-                    )
-                    Text(
-                        text = roverTelemetry.front_distance_cm?.let {
-                            "FRONT ${it.toInt()} cm"
-                        } ?: "FRONT --",
-                        style = SmartMateType.monoSm,
-                        color = TextSecondary
-                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "${robotStatus.name.ifBlank { "SMART-MATE-01" }} · 3D TWIN",
+                            style = SmartMateType.labelMono,
+                            color = TextSecondary,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = "LAST SEEN ${robotStatus.last_seen?.let { it.substringAfter('T').take(8).ifBlank { it } } ?: "--"}",
+                            style = SmartMateType.monoSm,
+                            color = TextTertiary,
+                            maxLines = 1
+                        )
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            text = roverTelemetry.front_distance_cm?.let {
+                                "FRONT ${it.toInt()} cm"
+                            } ?: "FRONT --",
+                            style = SmartMateType.monoSm,
+                            color = TextSecondary
+                        )
+                        Text(
+                            text = "SIDE ${(twinState.scene ?: RoverScene()).sideCm.toInt()} cm",
+                            style = SmartMateType.monoSm,
+                            color = TextSecondary
+                        )
+                    }
                 }
 
                 Box(
@@ -235,16 +255,22 @@ fun RoverConsoleScreen(
                         scene = twinState.scene ?: RoverScene(),
                         modifier = Modifier.fillMaxSize()
                     )
-                    StatusBadge(
-                        status = when (twinState.link) {
-                            RoverLinkState.DIRECT -> "DIRECT"
-                            RoverLinkState.VIA_BACKEND -> "VIA BACKEND"
-                            RoverLinkState.UNREACHABLE -> "UNREACHABLE"
-                        },
+                    Column(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .padding(Spacing.sm)
-                    )
+                            .padding(Spacing.sm),
+                        horizontalAlignment = Alignment.End
+                    ) {
+                        StatusBadge(
+                            status = when (twinState.link) {
+                                RoverLinkState.DIRECT -> "DIRECT"
+                                RoverLinkState.VIA_BACKEND -> "VIA BACKEND"
+                                RoverLinkState.UNREACHABLE -> "UNREACHABLE"
+                            }
+                        )
+                        Spacer(modifier = Modifier.height(Spacing.xs))
+                        StatusBadge(status = "ONLINE")
+                    }
                 }
 
                 // The design warns as soon as the phone loses the rover's own
@@ -289,7 +315,7 @@ fun RoverConsoleScreen(
                     color = TextSecondary
                 )
                 Text(
-                    text = "The rover runs its own access point. Put the phone on the SMART-MATE network to read it directly.",
+                    text = "Direct 3D twin reads SMART-MATE Wi-Fi (192.168.4.1); USB adb reverse routes backend traffic via 127.0.0.1:8021.",
                     style = SmartMateType.bodySm,
                     color = TextSecondary
                 )
@@ -449,7 +475,7 @@ fun RoverConsoleScreen(
                     Text("255", style = SmartMateType.monoSm, color = TextTertiary)
                 }
                 Text(
-                    text = "Every command goes through the backend so it is written to the audit log. The rover drives itself for a delivery.",
+                    text = "Every command goes through the backend and is written to the audit log.",
                     style = SmartMateType.bodySm,
                     color = TextSecondary
                 )
@@ -494,6 +520,7 @@ fun RoverConsoleScreen(
                 state = panelsState,
                 controller = panelsController,
                 settingsStore = settingsStore,
+                apiClient = apiClient,
                 // Turn the markers passed during the recording into stops in the backend straight away.
                 onRouteSaved = {
                     scope.launch {

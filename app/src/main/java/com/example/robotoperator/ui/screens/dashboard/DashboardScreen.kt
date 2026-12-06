@@ -11,11 +11,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.LocalShipping
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -30,11 +32,18 @@ import androidx.compose.ui.unit.dp
 import com.example.robotoperator.data.api.ApiClient
 import com.example.robotoperator.data.api.ApiErrorParser
 import com.example.robotoperator.data.model.Delivery
+import com.example.robotoperator.data.model.DeliveryAction
+import com.example.robotoperator.data.model.Destination
+import com.example.robotoperator.data.model.RawRoverTelemetry
+import com.example.robotoperator.data.model.SafetyStateResponse
 import com.example.robotoperator.data.model.SystemEvent
+import com.example.robotoperator.data.model.deliveryActionLabel
+import com.example.robotoperator.data.model.isDeliveryActionVisible
 import com.example.robotoperator.data.model.isDeliveryLifecycleComplete
+import com.example.robotoperator.data.model.nextDeliveryAction
 import com.example.robotoperator.data.model.nextStepHint
+import com.example.robotoperator.data.model.deliveryLifecycleIndex
 import com.example.robotoperator.data.model.normalizedConnectionState
-import com.example.robotoperator.data.model.safetyTelemetryContext
 import com.example.robotoperator.data.model.safetyTelemetryLabel
 import com.example.robotoperator.data.prefs.ServerSettingsStore
 import com.example.robotoperator.data.robot.RoverLinkState
@@ -42,7 +51,6 @@ import com.example.robotoperator.data.robot.RoverScene
 import com.example.robotoperator.data.robot.RoverTwinController
 import com.example.robotoperator.state.RobotStateHolder
 import com.example.robotoperator.state.DashboardConnectionState
-import com.example.robotoperator.ui.components.KeyValRow
 import com.example.robotoperator.ui.components.RoverTwin
 import com.example.robotoperator.ui.components.StatusBadge
 import com.example.ui.theme.*
@@ -77,6 +85,16 @@ fun DashboardScreen(
     // few audit events, so the operator does not have to open two screens.
     var activeDelivery by remember { mutableStateOf<Delivery?>(null) }
     var recentEvents by remember { mutableStateOf<List<SystemEvent>>(emptyList()) }
+    // Route slots, so the delivery card can name the slot the rover replays.
+    var destinations by remember { mutableStateOf<List<Destination>>(emptyList()) }
+    // The action the operator taps on the dashboard's delivery card.
+    var pendingDashboardAction by remember { mutableStateOf<Pair<DeliveryAction, String>?>(null) }
+    // The design names the actor by email; the account list resolves it.
+    var actorEmails by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    // The rover's own report, relayed unchanged: it carries the side distance.
+    var rawRoverTelemetry by remember { mutableStateOf<RawRoverTelemetry?>(null) }
+    // The backend's live safety state for the emergency-stop card.
+    var safetyState by remember { mutableStateOf<SafetyStateResponse?>(null) }
     val scope = rememberCoroutineScope()
 
     // The 3D twin reads the rover's own report; the backend's relayed
@@ -124,6 +142,21 @@ fun DashboardScreen(
 
     // Delivery and event panels are secondary: a failure here must never blank
     // the telemetry the operator is watching.
+    fun loadDeliveries() {
+        scope.launch {
+            try {
+                val service = apiClient.getService()
+                val open = if (canAdministerRobot) service.getDeliveries() else service.getMyDeliveries()
+                activeDelivery = open
+                    .firstOrNull { !isDeliveryLifecycleComplete(it) && !it.status.equals("CANCELLED", true) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                activeDelivery = null
+            }
+        }
+    }
+
     LaunchedEffect(canAdministerRobot) {
         scope.launch {
             try {
@@ -143,6 +176,34 @@ fun DashboardScreen(
                     throw e
                 } catch (_: Exception) {
                     recentEvents = emptyList()
+                }
+                try {
+                    destinations = apiClient.getService().getDestinations()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    destinations = emptyList()
+                }
+                try {
+                    actorEmails = apiClient.getService().getUsers().associate { it.id to it.email }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    actorEmails = emptyMap()
+                }
+                try {
+                    rawRoverTelemetry = apiClient.getService().getRobotTelemetry()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    rawRoverTelemetry = null
+                }
+                try {
+                    safetyState = apiClient.getService().getSafetyState()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    safetyState = null
                 }
             }
         }
@@ -168,50 +229,49 @@ fun DashboardScreen(
                 color = TextPrimary
             )
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                StatusBadge(status = normalizedConnectionState(robotStatus.connection_state))
+                StatusBadge(
+                    status = if (canAdministerRobot) {
+                        normalizedConnectionState(robotStatus.connection_state)
+                    } else if (twinState.link == RoverLinkState.UNREACHABLE) {
+                        "OFFLINE"
+                    } else {
+                        "ONLINE"
+                    }
+                )
                 if (role != null) {
                     StatusBadge(status = role)
+                }
+                if (canAdministerRobot) {
+                    // The design's overflow action on the operations header.
+                    var menuOpen by remember { mutableStateOf(false) }
+                    Box {
+                        IconButton(
+                            onClick = { menuOpen = true },
+                            modifier = Modifier.size(40.dp).testTag("dashboard_overflow")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.MoreVert,
+                                contentDescription = "More actions",
+                                tint = TextSecondary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            DropdownMenuItem(
+                                text = { Text("Refresh status", style = SmartMateType.bodyMd) },
+                                onClick = {
+                                    menuOpen = false
+                                    refreshStatus()
+                                }
+                            )
+                        }
+                    }
                 }
             }
         }
 
         // No camera stream is wired into this app; the design's camera card is
         // shown as an explicit empty state rather than a fake live feed.
-        if (!canAdministerRobot) {
-            Card(
-                shape = RoundedCornerShape(Radius.md),
-                colors = CardDefaults.cardColors(containerColor = PureWhite),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(Spacing.md),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.xs)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "ROVER CAMERA · CORRIDOR VIEW",
-                            style = SmartMateType.labelMono,
-                            color = TextSecondary
-                        )
-                        StatusBadge(status = "OFFLINE")
-                    }
-                    Text(
-                        text = "No camera feed available.",
-                        style = SmartMateType.bodySm,
-                        color = TextTertiary
-                    )
-                }
-            }
-        }
-
         if (!isLiveConnected && canAdministerRobot) {
             Box(
                 modifier = Modifier
@@ -308,22 +368,25 @@ fun DashboardScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "ROVER 3D TWIN · ${robotStatus.name.ifBlank { "SMART-MATE" }}",
-                        style = SmartMateType.labelMono,
-                        color = TextSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "ROVER 3D TWIN · ${robotStatus.name.ifBlank { "SMART-MATE-01" }}",
+                            style = SmartMateType.labelMono,
+                            color = TextSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "LAST SEEN ${formatLastSeen(robotStatus.last_seen)}",
+                            style = SmartMateType.monoSm,
+                            color = TextTertiary,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
                     Spacer(modifier = Modifier.width(Spacing.sm))
-                    Text(
-                        text = "LAST SEEN ${formatLastSeen(robotStatus.last_seen)}",
-                        style = SmartMateType.monoSm,
-                        color = TextTertiary,
-                        maxLines = 1,
-                        softWrap = false
-                    )
+                    // The design's twin state badge.
+                    StatusBadge(status = roverTelemetry.rover_state.ifBlank { robotStatus.status })
                 }
 
                 Box(
@@ -408,12 +471,71 @@ fun DashboardScreen(
                     color = TextSecondary,
                     modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm)
                 )
+
+                // The design's user dashboard states what the rover is doing
+                // right now, taken from the delivery the backend reports.
+                if (!canAdministerRobot) {
+                    activeDelivery?.let { d ->
+                        Text(
+                            text = "Reported telemetry · ${nextStepHint(d) ?: "Status reported by the backend"}",
+                            style = SmartMateType.bodySm,
+                            color = TextSecondary,
+                            modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs)
+                        )
+                    }
+                }
+            }
+
+            // No camera stream is wired into this app; the design's camera card
+            // is shown as an explicit empty state, never a fake live feed.
+            if (!canAdministerRobot) {
+                Card(
+                    shape = RoundedCornerShape(Radius.md),
+                    colors = CardDefaults.cardColors(containerColor = PureWhite),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(Spacing.md),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.xs)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "ROVER CAMERA · CORRIDOR VIEW",
+                                style = SmartMateType.labelMono,
+                                color = TextSecondary
+                            )
+                            StatusBadge(status = "OFFLINE")
+                        }
+                        Text(
+                            text = "No camera feed available.",
+                            style = SmartMateType.bodySm,
+                            color = TextTertiary
+                        )
+                    }
+                }
             }
         }
 
         val front = roverTelemetry.front_distance_cm
         val threshold = roverTelemetry.obstacle_threshold_cm
         val frontIsClose = front != null && threshold != null && threshold > 0f && front < threshold
+        val scene = twinState.scene ?: RoverScene()
+        // The rover's own report carries the side distance and the uptime; the
+        // dashboard feed does not, so the raw report is asked for.
+        val rawTelemetry = rawRoverTelemetry
+        val side = rawTelemetry?.status?.s?.let { it.toInt() }
+        val uptime = rawTelemetry?.status?.up?.takeIf { it > 0 }?.let { formatUptime(it) }
+            ?: roverTelemetry.uptime_s?.let { formatUptime(it) }
+        val frontCm = rawTelemetry?.status?.f?.takeIf { it < 999f }?.toInt()?.let { "$it cm" }
+            ?: front?.let { "${it.toInt()} cm" }
 
         // Reported telemetry: administrator view only, matching the design.
         if (canAdministerRobot) {
@@ -431,33 +553,24 @@ fun DashboardScreen(
                     modifier = Modifier.weight(1f)
                 )
                 TelemetryTile(
+                    label = "SPEED",
+                    value = "PWM ${scene.speed}",
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                TelemetryTile(
                     label = "FRONT DIST",
-                    value = front?.let { "${it.toInt()} cm" } ?: "--",
+                    value = frontCm ?: "--",
                     valueColor = if (frontIsClose) StatusAmber else TextPrimary,
                     modifier = Modifier.weight(1f)
                 )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 TelemetryTile(
-                    label = "STATE",
-                    value = roverTelemetry.rover_state.ifBlank { robotStatus.status },
-                    modifier = Modifier.weight(1f)
-                )
-                TelemetryTile(
-                    label = "OBSTACLE LIMIT",
-                    value = threshold?.let { "${it.toInt()} cm" } ?: "--",
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                TelemetryTile(
-                    label = "SAVED ROUTES",
-                    value = roverTelemetry.route_count.toString(),
-                    modifier = Modifier.weight(1f)
-                )
-                TelemetryTile(
-                    label = "UPTIME",
-                    value = roverTelemetry.uptime_s?.let { formatUptime(it) } ?: "--",
+                    label = "SIDE DIST / UPTIME",
+                    value = listOfNotNull(
+                        side?.let { "$it cm" },
+                        uptime
+                    ).joinToString(" · ").ifBlank { "--" },
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -504,8 +617,83 @@ fun DashboardScreen(
                         style = SmartMateType.titleMd,
                         color = TextPrimary
                     )
+                    // The design names the slot and the recipient on the card.
+                    val slot = destinations.firstOrNull { it.id == d.destination_id }?.route_slot
+                    val recipient = d.recipient_name
+                    if (slot != null || !recipient.isNullOrBlank()) {
+                        Text(
+                            text = listOfNotNull(
+                                slot?.let { "Slot %02d".format(it) },
+                                recipient?.takeIf { it.isNotBlank() }?.let { "Recipient: $it" }
+                            ).joinToString(" · "),
+                            style = SmartMateType.bodySm,
+                            color = TextSecondary
+                        )
+                    }
                     Text(
-                        text = nextStepHint(d) ?: "Reported by the backend",
+                        text = "${nextStepHint(d) ?: "Reported by the backend"} · Step ${deliveryLifecycleIndex(d) + 1}/8",
+                        style = SmartMateType.bodySm,
+                        color = TextSecondary
+                    )
+                    // The design's dashboard card carries the action that is due.
+                    val dueAction = nextDeliveryAction(d)
+                    if (dueAction != null && isDeliveryActionVisible(role, dueAction)) {
+                        Button(
+                            onClick = { pendingDashboardAction = dueAction to d.id },
+                            shape = RoundedCornerShape(Radius.sm),
+                            colors = ButtonDefaults.buttonColors(containerColor = ActionBlue),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("dashboard_delivery_action_${d.id}")
+                        ) {
+                            Text(deliveryActionLabel(dueAction), style = SmartMateType.labelLg)
+                        }
+                    }
+                }
+            }
+        }
+
+        // The design's emergency-stop card. It reports the backend's state
+        // only: a request never proves the motors physically stopped.
+        if (canAdministerRobot) {
+            Card(
+                shape = RoundedCornerShape(Radius.md),
+                colors = CardDefaults.cardColors(containerColor = PureWhite),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
+                    .testTag("dashboard_estop_card")
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(Spacing.md),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.xs)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Warning,
+                            contentDescription = null,
+                            tint = StatusRed,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Text(
+                            text = "EMERGENCY STOP",
+                            style = SmartMateType.labelMono,
+                            color = TextPrimary
+                        )
+                    }
+                    Text(
+                        text = safetyTelemetryLabel(safetyState?.safety_state ?: robotStatus.safety_state),
+                        style = SmartMateType.monoSm,
+                        color = TextSecondary
+                    )
+                    Text(
+                        text = "Backend-mediated request. Does not confirm physical motor stop.",
                         style = SmartMateType.bodySm,
                         color = TextSecondary
                     )
@@ -559,7 +747,7 @@ fun DashboardScreen(
                                     color = TextPrimary
                                 )
                                 Text(
-                                    text = eventSummary(event),
+                                    text = eventSummary(event, actorEmails[event.user_id]),
                                     style = SmartMateType.bodySm,
                                     color = TextSecondary,
                                     maxLines = 1
@@ -576,95 +764,62 @@ fun DashboardScreen(
             }
         }
 
-        Card(
-            shape = RoundedCornerShape(Radius.md),
-            colors = CardDefaults.cardColors(containerColor = PureWhite),
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
-        ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = Spacing.screen, vertical = Spacing.md),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+        // The delivery action on the dashboard card is confirmed first, so a
+        // tap never drives the rover by accident.
+        pendingDashboardAction?.let { (action, deliveryId) ->
+            AlertDialog(
+                onDismissRequest = { pendingDashboardAction = null },
+                title = {
                     Text(
-                        text = "ROBOT STATUS OVERVIEW",
-                        style = SmartMateType.labelMono,
-                        color = TextSecondary
-                    )
-                    IconButton(
-                        onClick = { refreshStatus() },
-                        enabled = !isRefreshing,
-                        modifier = Modifier
-                            .size(28.dp)
-                            .testTag("refresh_dashboard_button")
-                    ) {
-                        if (isRefreshing) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp),
-                                strokeWidth = 2.dp,
-                                color = ActionBlue
-                            )
-                        } else {
-                            Icon(
-                                imageVector = Icons.Default.Refresh,
-                                contentDescription = "Refresh",
-                                tint = TextSecondary,
-                                modifier = Modifier.size(18.dp)
-                            )
+                        when (action) {
+                            DeliveryAction.DISPATCH -> "Send rover to pickup?"
+                            DeliveryAction.CONFIRM_LOADING -> "Confirm package loaded?"
+                            DeliveryAction.CONFIRM_PICKUP -> "Confirm package received?"
+                            DeliveryAction.CANCEL -> "Request cancellation?"
                         }
+                    )
+                },
+                text = {
+                    Text(
+                        when (action) {
+                            DeliveryAction.DISPATCH -> "The rover drives to the pickup point and waits. Load the package there, then confirm it."
+                            DeliveryAction.CONFIRM_LOADING -> "The rover starts the saved route to the destination. The recipient verifies the parcel with the code on the rover."
+                            DeliveryAction.CONFIRM_PICKUP -> "Record the hand-over. The recipient normally verifies the parcel with the code shown on the rover."
+                            DeliveryAction.CANCEL -> "This requests cancellation. It does not confirm the rover has physically stopped."
+                        },
+                        style = SmartMateType.bodyMd
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            pendingDashboardAction = null
+                            scope.launch {
+                                try {
+                                    val service = apiClient.getService()
+                                    when (action) {
+                                        DeliveryAction.DISPATCH -> service.dispatchDelivery(deliveryId)
+                                        DeliveryAction.CONFIRM_LOADING -> service.confirmLoadingDelivery(deliveryId)
+                                        DeliveryAction.CONFIRM_PICKUP -> service.confirmPickupDelivery(deliveryId)
+                                        DeliveryAction.CANCEL -> service.cancelDelivery(deliveryId)
+                                    }
+                                    activeDelivery = null
+                                    loadDeliveries()
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (t: Exception) {
+                                    restError = ApiErrorParser.parse(t).message
+                                }
+                            }
+                        }
+                    ) { Text("Confirm", style = SmartMateType.labelMd, color = ActionBlue) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pendingDashboardAction = null }) {
+                        Text("Cancel")
                     }
                 }
-
-                HorizontalDivider(thickness = 1.dp, color = BorderHairline)
-
-                KeyValRow(
-                    label = "Robot Name",
-                    value = robotStatus.name.ifBlank { "Unregistered" }
-                )
-                KeyValRow(
-                    label = "System State",
-                    value = null,
-                    trailingContent = {
-                        StatusBadge(status = normalizedConnectionState(robotStatus.connection_state))
-                    }
-                )
-                KeyValRow(
-                    label = "Control Mode",
-                    value = robotStatus.control_mode,
-                    isMonospace = true
-                )
-                KeyValRow(
-                    label = "Safety State",
-                    value = safetyTelemetryLabel(robotStatus.safety_state)
-                )
-                KeyValRow(
-                    label = "Safety Telemetry Context",
-                    value = safetyTelemetryContext(robotStatus.connection_state, isLiveConnected)
-                )
-                KeyValRow(
-                    label = "SLAM State",
-                    value = null,
-                    trailingContent = {
-                        StatusBadge(status = robotStatus.slam_state)
-                    }
-                )
-                KeyValRow(
-                    label = "Last Telemetry Seen",
-                    value = robotStatus.last_seen ?: "Never",
-                    isMonospace = true
-                )
-                KeyValRow(
-                    label = "Firmware Version",
-                    value = robotStatus.firmware_version ?: "Unknown",
-                    isMonospace = true,
-                    showDivider = false
-                )
-            }
+            )
         }
     }
 }
@@ -723,9 +878,11 @@ private fun formatEventTime(raw: String?): String {
 }
 
 /** One plain-language line for an audit event. Never invents a detail. */
-private fun eventSummary(event: SystemEvent): String {
+private fun eventSummary(event: SystemEvent, actorEmail: String? = null): String {
     val parts = mutableListOf<String>()
-    event.user_id?.takeIf { it.isNotBlank() }?.let { parts += "Actor $it" }
+    event.user_id?.takeIf { it.isNotBlank() }?.let {
+        parts += if (actorEmail.isNullOrBlank()) "Actor: $it" else "Actor: $actorEmail"
+    }
     event.robot_id?.takeIf { it.isNotBlank() }?.let { parts += "Robot ${it.take(8)}" }
     if (parts.isEmpty()) parts += "Recorded by the backend"
     return parts.joinToString(" · ")

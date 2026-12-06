@@ -39,14 +39,14 @@ fun deliverySteps(delivery: Delivery): List<DeliveryStep> {
 
 /** One line telling the operator what happens next on this delivery. */
 fun nextStepHint(delivery: Delivery): String? = when (delivery.status.uppercase()) {
-    "IDLE" -> "Next: send the rover to the pickup point"
-    "GO_TO_SOURCE" -> "Next: load the package and confirm it"
-    "AT_SOURCE" -> "Next: confirm the package is loaded"
-    "GO_TO_DESTINATION" -> "Next: wait for the rover to arrive"
-    "ARRIVED" -> "Next: the recipient verifies the code on the rover"
-    "DELIVERED" -> "Delivered - the rover returns home on its own"
-    "RETURN_HOME" -> "Next: the rover returns home"
-    "HOME" -> "Next: the rover is back at the dock"
+    "IDLE" -> "Booked · queued"
+    "GO_TO_SOURCE" -> "Going to pickup"
+    "AT_SOURCE" -> "At pickup / confirm loading"
+    "GO_TO_DESTINATION" -> "Going to destination"
+    "ARRIVED" -> "Arrived at ${delivery.destination_name ?: "the destination"}"
+    "DELIVERED" -> "Receipt confirmed · Home"
+    "RETURN_HOME" -> "Returning home"
+    "HOME" -> "Home"
     "EMERGENCY_STOP" -> "Emergency stop - reset it, then cancel this delivery"
     "CANCELLED" -> "Cancelled"
     else -> null
@@ -63,8 +63,8 @@ fun nextDeliveryAction(delivery: Delivery): DeliveryAction? = when {
 
 /** Button label for the action that is due. */
 fun deliveryActionLabel(action: DeliveryAction): String = when (action) {
-    DeliveryAction.DISPATCH -> "SEND ROVER TO PICKUP"
-    DeliveryAction.CONFIRM_LOADING -> "CONFIRM LOADED"
-    DeliveryAction.CONFIRM_PICKUP -> "CONFIRM RECEIVED"
-    DeliveryAction.CANCEL -> "REQUEST CANCELLATION"
+    DeliveryAction.DISPATCH -> "Dispatch"
+    DeliveryAction.CONFIRM_LOADING -> "Confirm loading"
+    DeliveryAction.CONFIRM_PICKUP -> "Confirm pickup"
+    DeliveryAction.CANCEL -> "Cancel delivery"
 }
