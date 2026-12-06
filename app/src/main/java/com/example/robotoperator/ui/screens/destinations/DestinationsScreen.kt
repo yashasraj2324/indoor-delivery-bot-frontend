@@ -211,14 +211,6 @@ fun DestinationsScreen(
                         }
                         Spacer(modifier = Modifier.width(Spacing.xs))
                     }
-                    FilterChip(
-                        selected = showOnlyHome,
-                        onClick = { showOnlyHome = !showOnlyHome },
-                        label = { Text("Home only", style = SmartMateType.labelMd) },
-                        shape = RoundedCornerShape(Radius.xs),
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    )
-                    Spacer(modifier = Modifier.width(Spacing.sm))
                     IconButton(
                         onClick = { loadDestinations() },
                         modifier = Modifier.size(48.dp)
@@ -231,6 +223,16 @@ fun DestinationsScreen(
                         )
                     }
                 }
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                FilterChip(
+                    selected = showOnlyHome,
+                    onClick = { showOnlyHome = !showOnlyHome },
+                    label = { Text("Home only", style = SmartMateType.labelMd) },
+                    shape = RoundedCornerShape(Radius.xs),
+                    modifier = Modifier.heightIn(min = 48.dp)
+                )
             }
 
             if (!actionError.isNullOrBlank()) {
