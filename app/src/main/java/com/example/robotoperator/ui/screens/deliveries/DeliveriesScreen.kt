@@ -509,7 +509,7 @@ fun DeliveriesScreen(
                 title = { Text("Create delivery") },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Choose a destination. A saved rover route already includes its pickup and drop-off timing; a map destination needs a matching pickup location on the same floor. This creates a request; dispatch is a separate action.", style = SmartMateType.bodyMd)
+                        Text("Choose where to send the rover. It leaves its dock, drives to the destination, and returns to the dock after you scan the QR code it shows.", style = SmartMateType.bodyMd)
                         createError?.let { Text(it, color = StatusRed, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
                         if (destinations.isEmpty()) {
                             Text(errorMessage ?: "No destinations found. Create one in More > Destinations first.", style = SmartMateType.bodySm, color = StatusRed)
@@ -551,6 +551,12 @@ fun DeliveriesScreen(
                                             robot_id = robotId
                                         )
                                     )
+                                    // Dock deliveries start at once: there is no pickup leg or loading step to wait for.
+                                    if (DeliveryDefaults.dock(destinations)?.id == source?.id) {
+                                        try { apiClient.getService().dispatchDelivery(newDel.id) }
+                                        catch (e: CancellationException) { throw e }
+                                        catch (_: Exception) { /* the detail screen shows the state and the Dispatch retry */ }
+                                    }
                                     showCreateDialog = false
                                     loadData()
                                     onSelectDelivery(newDel.id)
@@ -571,7 +577,7 @@ fun DeliveriesScreen(
                         shape = RoundedCornerShape(Radius.sm),
                         colors = ButtonDefaults.buttonColors(containerColor = ActionBlue)
                     ) {
-                        Text(if (isCreating) "Creating…" else "Create delivery", style = SmartMateType.labelLg)
+                        Text(if (isCreating) "Starting…" else "Book & Start", style = SmartMateType.labelLg)
                     }
                 },
                 dismissButton = {
@@ -590,7 +596,7 @@ fun DeliveriesScreen(
                 title = {
                     Text(
                         when (action) {
-                            DeliveryAction.DISPATCH -> "Send rover to pickup?"
+                            DeliveryAction.DISPATCH -> "Start this delivery?"
                             DeliveryAction.CONFIRM_LOADING -> "Confirm package loaded?"
                             DeliveryAction.CONFIRM_PICKUP -> "Confirm package received?"
                             DeliveryAction.CANCEL -> "Request cancellation?"

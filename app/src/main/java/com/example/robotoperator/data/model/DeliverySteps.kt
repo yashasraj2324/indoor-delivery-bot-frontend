@@ -6,6 +6,31 @@ enum class DeliveryStepState { DONE, CURRENT, TODO }
 data class DeliveryStep(val label: String, val state: DeliveryStepState)
 
 private val deliveryStepLabels = listOf("PICKUP", "LOADED", "TRAVEL", "DELIVERED")
+private val dockStepLabels = listOf("BOOKED", "TRAVEL", "VERIFY", "RETURN")
+
+/** Only a delivery with a separate pickup point ever goes through GO_TO_SOURCE / AT_SOURCE. */
+fun hasPickupLeg(delivery: Delivery): Boolean =
+    delivery.status.uppercase() in setOf("GO_TO_SOURCE", "AT_SOURCE") ||
+        delivery.history.any { it.to?.uppercase() in setOf("GO_TO_SOURCE", "AT_SOURCE") }
+
+/** Dock to destination to QR to dock: BOOKED - TRAVEL - VERIFY - RETURN. No pickup or loading step. */
+private fun dockDeliverySteps(delivery: Delivery): List<DeliveryStep> {
+    val current = when (delivery.status.uppercase()) {
+        "IDLE" -> 0
+        "GO_TO_DESTINATION" -> 1
+        "ARRIVED" -> 2
+        "DELIVERED", "RETURN_HOME" -> 3
+        "HOME" -> -1
+        else -> if (isDeliveryLifecycleComplete(delivery)) -1 else 0
+    }
+    return dockStepLabels.mapIndexed { index, label ->
+        DeliveryStep(label, when {
+            current < 0 || index < current -> DeliveryStepState.DONE
+            index == current -> DeliveryStepState.CURRENT
+            else -> DeliveryStepState.TODO
+        })
+    }
+}
 
 /**
  * Where a delivery currently sits in the four step rail.
@@ -15,6 +40,7 @@ private val deliveryStepLabels = listOf("PICKUP", "LOADED", "TRAVEL", "DELIVERED
  * the backend reports, never from a local guess.
  */
 fun deliverySteps(delivery: Delivery): List<DeliveryStep> {
+    if (!hasPickupLeg(delivery)) return dockDeliverySteps(delivery)
     val current = when (delivery.status.uppercase()) {
         "IDLE" -> 0
         "GO_TO_SOURCE" -> 0

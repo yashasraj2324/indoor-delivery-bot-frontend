@@ -75,6 +75,24 @@ object ApiErrorParser {
         }
     }
 
+    /**
+     * Readable text for a 409 whose body carries only an error code (the backend sends a message for most, not all).
+     * Unknown codes are humanised instead of falling back to the useless "Resource conflict".
+     */
+    fun conflictMessage(code: String?): String? = when {
+        code.isNullOrBlank() -> null
+        code == "ROBOT_SAFETY_STATE_BLOCKS_DISPATCH" ->
+            "The rover's safety state is not SAFE (it may still be replanning or have a fault). Wait for it to clear, then try again."
+        code == "ROBOT_NOT_AUTONOMOUS" -> "The rover is not in AUTONOMOUS mode. Stop any Mode 1 recording first."
+        code == "DELIVERY_ACTIVE" -> "A delivery is already running on this rover."
+        code == "NOT_IN_MANUAL_MODE" -> "Manual drive works while recording a route (Mode 1)."
+        code == "NOT_AWAITING_VERIFICATION" -> "This delivery is not waiting for QR verification."
+        code == "ROBOT_COMMAND_FAILED" -> "The rover refused the command."
+        code == "ROBOT_NOT_CONNECTED" -> "The rover is not connected to the backend."
+        code == "ROBOT_TIMEOUT" -> "The rover did not answer in time."
+        else -> code.replace("_", " ").lowercase().replaceFirstChar { it.uppercase() }
+    }
+
     private fun parseErrorBody(jsonStr: String, statusCode: Int): ParsedError {
         return try {
             val json = JSONObject(jsonStr)
@@ -126,6 +144,7 @@ object ApiErrorParser {
                 finalErrorCode == "INVALID_COORDINATES" -> "Invalid coordinates"
                 finalErrorCode == "HOME_PROTECTED" -> "Home destination is protected"
                 finalErrorCode == "ACTIVE_DELIVERY" -> "Cannot modify destination during active delivery"
+                statusCode == 409 && conflictMessage(finalErrorCode) != null -> conflictMessage(finalErrorCode)!!
                 statusCode == 401 -> "Authentication required or session expired (HTTP 401). Please sign in again."
                 statusCode == 403 -> "You are not authorized to perform this action (HTTP 403)."
                 statusCode == 423 -> "Robot locked because of emergency stop"

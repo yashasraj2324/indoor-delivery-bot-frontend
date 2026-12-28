@@ -27,11 +27,12 @@ internal fun DeliveryLocationSelection(
 ) {
     // Map rovers: the rover always starts at its dock, so only the destination is chosen (dock excluded).
     val dock = DeliveryDefaults.dock(locations)
-    if (dock != null && locations.none { it.route_slot != null }) {
+    if (locations.none { it.route_slot != null }) {
         val choices = DeliveryDefaults.destinationChoices(locations)
         Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                DeliveryDefaults.summary(dock, choices.firstOrNull { it.id == destinationId }) ?: "From: Dock \u2192 To: choose a destination",
+                (dock?.let { DeliveryDefaults.summary(it, choices.firstOrNull { c -> c.id == destinationId }) })
+                    ?: "No dock is saved on this rover yet. Ask an admin to sync destinations from the rover.",
                 modifier = Modifier.testTag("delivery_summary")
             )
             Text("Destination")
@@ -39,8 +40,8 @@ internal fun DeliveryLocationSelection(
             LazyColumn(Modifier.heightIn(max = 220.dp).testTag("destination_locations")) {
                 items(choices, key = { it.id }) { location ->
                     TextButton(
-                        enabled = enabled,
-                        onClick = { onSourceSelected(dock.id); onDestinationSelected(location.id) },
+                        enabled = enabled && dock != null,
+                        onClick = { dock?.let { onSourceSelected(it.id) }; onDestinationSelected(location.id) },
                         modifier = Modifier.fillMaxWidth().testTag("destination_${location.id}")
                     ) { Text((if (location.id == destinationId) "Selected: " else "") + location.name) }
                 }

@@ -21,7 +21,7 @@ import com.example.robotoperator.data.model.deliverySteps
 import com.example.ui.theme.*
 
 /**
- * Four step rail: PICKUP - LOADED - TRAVEL - DELIVERED.
+ * Four step rail: BOOKED - TRAVEL - VERIFY - RETURN (PICKUP - LOADED - TRAVEL - DELIVERED when a delivery has a pickup leg).
  *
  * Finished steps are solid blue, the step the delivery waits on is amber and
  * the steps that have not started are plain outlines.

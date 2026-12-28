@@ -778,7 +778,7 @@ fun DashboardScreen(
                 title = {
                     Text(
                         when (action) {
-                            DeliveryAction.DISPATCH -> "Send rover to pickup?"
+                            DeliveryAction.DISPATCH -> "Start this delivery?"
                             DeliveryAction.CONFIRM_LOADING -> "Confirm package loaded?"
                             DeliveryAction.CONFIRM_PICKUP -> "Confirm package received?"
                             DeliveryAction.CANCEL -> "Request cancellation?"

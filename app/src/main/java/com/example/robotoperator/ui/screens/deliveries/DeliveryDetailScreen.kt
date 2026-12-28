@@ -144,14 +144,14 @@ fun DeliveryDetailScreen(
         AlertDialog(
             onDismissRequest = { if (!isExecutingAction) pendingAction = null },
             title = { Text(when(action) {
-                DeliveryAction.DISPATCH -> "Send rover to pickup?"
+                DeliveryAction.DISPATCH -> "Start this delivery?"
                 DeliveryAction.CONFIRM_PICKUP -> "Confirm package received?"
                 DeliveryAction.CONFIRM_LOADING -> "Confirm package loaded?"
                 DeliveryAction.CANCEL -> "Request cancellation?"
             }) },
             text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(when(action) {
-                    DeliveryAction.DISPATCH -> "Step 1: the rover drives to the pickup point and waits. Load the package there, then confirm loading."
+                    DeliveryAction.DISPATCH -> "The rover leaves its dock and drives to the destination. When it arrives, scan the QR code it shows; it then returns to the dock."
                     DeliveryAction.CONFIRM_LOADING -> "Step 2: the rover starts the saved route to the destination. The recipient verifies the parcel with the code on the rover."
                     DeliveryAction.CONFIRM_PICKUP -> "Step 3: record the hand-over. The recipient normally verifies the parcel with the code shown on the rover; this only records what the operator saw."
                     DeliveryAction.CANCEL -> "This requests cancellation. It does not confirm the robot has physically stopped."
@@ -639,8 +639,8 @@ fun DeliveryDetailScreen(
                                 DeliveryAction.CANCEL -> "Cancel delivery"
                             }
                             val hint = when (action) {
-                                DeliveryAction.DISPATCH -> "Step 1 - the rover drives to the pickup point."
-                                DeliveryAction.CONFIRM_LOADING -> "Step 2 - the rover starts the saved route."
+                                DeliveryAction.DISPATCH -> "The rover leaves the dock for the destination."
+                                DeliveryAction.CONFIRM_LOADING -> "Only for deliveries with a separate pickup point: the rover starts the route."
                                 DeliveryAction.CONFIRM_PICKUP -> "Step 3 - the recipient already verified the code on the rover."
                                 DeliveryAction.CANCEL -> "Stops the mission. It does not confirm the rover stopped."
                             }
