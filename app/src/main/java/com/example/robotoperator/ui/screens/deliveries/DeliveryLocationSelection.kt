@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.example.robotoperator.data.model.DeliveryDefaults
 import com.example.robotoperator.data.model.Destination
 import com.example.robotoperator.data.robot.StopRules
 import com.example.ui.theme.SmartMateType
@@ -24,6 +25,29 @@ internal fun DeliveryLocationSelection(
     // Whether the rover firmware can stop at a mid-route marker (GET /robot/capabilities).
     multiStop: Boolean = false
 ) {
+    // Map rovers: the rover always starts at its dock, so only the destination is chosen (dock excluded).
+    val dock = DeliveryDefaults.dock(locations)
+    if (dock != null && locations.none { it.route_slot != null }) {
+        val choices = DeliveryDefaults.destinationChoices(locations)
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                DeliveryDefaults.summary(dock, choices.firstOrNull { it.id == destinationId }) ?: "From: Dock \u2192 To: choose a destination",
+                modifier = Modifier.testTag("delivery_summary")
+            )
+            Text("Destination")
+            if (choices.isEmpty()) Text("No destinations are saved on this rover yet.", style = SmartMateType.bodySm)
+            LazyColumn(Modifier.heightIn(max = 220.dp).testTag("destination_locations")) {
+                items(choices, key = { it.id }) { location ->
+                    TextButton(
+                        enabled = enabled,
+                        onClick = { onSourceSelected(dock.id); onDestinationSelected(location.id) },
+                        modifier = Modifier.fillMaxWidth().testTag("destination_${location.id}")
+                    ) { Text((if (location.id == destinationId) "Selected: " else "") + location.name) }
+                }
+            }
+        }
+        return
+    }
     val source = locations.firstOrNull { it.id == sourceId }
     // A rover route destination carries its own pickup and drop-off timing, so
     // no separate source is required. Map-backed destinations still need one.

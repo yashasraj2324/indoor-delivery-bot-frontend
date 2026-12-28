@@ -23,6 +23,7 @@ import com.example.robotoperator.data.model.isDeliveryLifecycleComplete
 import com.example.robotoperator.data.model.DeliveryAction
 import com.example.robotoperator.data.model.deliveryActionLabel
 import com.example.robotoperator.data.model.nextDeliveryAction
+import com.example.robotoperator.data.model.DeliveryDefaults
 import com.example.robotoperator.data.model.nextStepHint
 import com.example.robotoperator.data.model.deliveryLifecycleIndex
 import kotlinx.coroutines.CancellationException
@@ -490,6 +491,15 @@ fun DeliveriesScreen(
                         }
                     }
                 }
+            }
+        }
+
+        // Map rovers always start from the dock: pre-select it so only the destination has to be chosen.
+        LaunchedEffect(destinations, showCreateDialog) {
+            if (showCreateDialog && selectedSourceId == null) {
+                DeliveryDefaults.defaultSource(destinations)
+                    ?.takeIf { destinations.none { d -> d.route_slot != null } }
+                    ?.let { selectedSourceId = it.id }
             }
         }
 
