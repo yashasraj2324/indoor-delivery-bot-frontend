@@ -187,6 +187,11 @@ fun MappingPanel(apiClient: ApiClient, onDestinationsChanged: () -> Unit = {}) {
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("mapping_stop")
         ) { Text("Save / Stop Mode 1", style = SmartMateType.labelLg) }
         OutlinedButton(
+            onClick = { call("Reset pose to dock") { apiClient.getService().resetMappingPose(it, ClearMappingBody()) } },
+            enabled = ready, shape = RoundedCornerShape(Radius.sm),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("mapping_reset_pose")
+        ) { Text("Reset pose to dock (rover must be on the dock)", style = SmartMateType.labelLg) }
+        OutlinedButton(
             onClick = { call("Sync destinations") { id ->
                 val r = apiClient.getService().syncMappingDestinations(id, ClearMappingBody())
                 MappingCommandResponse(status = r.status, detail = "booking list now matches the rover map", destinations = r.destinations)

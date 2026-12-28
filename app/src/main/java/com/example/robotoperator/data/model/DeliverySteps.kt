@@ -65,6 +65,7 @@ fun deliveryFailureReason(delivery: Delivery): String? {
         code.startsWith("NO_DESTINATION_NEAR_GOAL") -> "the rover's map has no stop for this destination. Sync the destinations from the rover (Admin > Record Route) or re-record it."
         code.startsWith("PLANNER_NOT_READY") -> "the rover's delivery mode (Mode 2) is not running."
         code.startsWith("Refused:") -> "the rover has no fresh position (check the IMU / micro-ROS link)."
+        code.startsWith("pose (") -> "the rover's position estimate is off the map route. Put it on the dock and use Admin > Reset pose to dock."
         code.startsWith("unknown destination") -> "the rover has no route to this destination in its map."
         else -> code
     }
