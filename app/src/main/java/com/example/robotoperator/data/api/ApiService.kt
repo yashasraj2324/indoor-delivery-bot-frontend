@@ -136,6 +136,22 @@ interface ApiService {
     @POST("deliveries/{id}/dispatch")
     suspend fun dispatchDelivery(@Path("id") id: String): Delivery
 
+    // Admin-only Mode 1 route recording on a ROS 2 rover, relayed by the backend over the robot gateway.
+    @POST("robots/{robot_id}/mapping/start")
+    suspend fun startMapping(@Path("robot_id") robotId: String, @Body body: com.example.robotoperator.data.model.StartMappingBody): com.example.robotoperator.data.model.MappingCommandResponse
+
+    @POST("robots/{robot_id}/mapping/record")
+    suspend fun recordMapping(@Path("robot_id") robotId: String, @Body body: com.example.robotoperator.data.model.RecordMappingBody): com.example.robotoperator.data.model.MappingCommandResponse
+
+    @POST("robots/{robot_id}/mapping/stop")
+    suspend fun stopMapping(@Path("robot_id") robotId: String, @Body body: com.example.robotoperator.data.model.StopMappingBody): com.example.robotoperator.data.model.MappingCommandResponse
+
+    @POST("robots/{robot_id}/mapping/clear")
+    suspend fun clearMapping(@Path("robot_id") robotId: String, @Body body: com.example.robotoperator.data.model.ClearMappingBody): com.example.robotoperator.data.model.MappingCommandResponse
+
+    @GET("robots/{robot_id}/mapping/status")
+    suspend fun getMappingStatus(@Path("robot_id") robotId: String): com.example.robotoperator.data.model.MappingStatusResponse
+
     @POST("deliveries/{id}/verify-qr")
     suspend fun verifyDeliveryQr(@Path("id") id: String, @Body body: com.example.robotoperator.data.model.VerifyQrRequest): Delivery
 

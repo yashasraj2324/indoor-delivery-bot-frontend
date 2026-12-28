@@ -98,7 +98,8 @@ fun RoverConsoleScreen(
     settingsStore: ServerSettingsStore,
     stateHolder: RobotStateHolder,
     onNavigateBack: () -> Unit,
-    onOpenFullScreenTwin: () -> Unit = {}
+    onOpenFullScreenTwin: () -> Unit = {},
+    showMapping: Boolean = false
 ) {
     val scope = rememberCoroutineScope()
     val robotStatus by stateHolder.robotStatus.collectAsState()
@@ -514,6 +515,9 @@ fun RoverConsoleScreen(
                 style = SmartMateType.bodySm,
                 color = StatusAmber
             )
+
+            // Admin Mode 1 route recording through the backend (ROS 2 rover). Never composed for regular users.
+            if (showMapping) MappingPanel(apiClient)
 
             // Routes, receiver code, camera and event log - straight from the rover.
             RoverControlPanels(

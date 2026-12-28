@@ -300,7 +300,8 @@ fun MainScaffold(
                         settingsStore = settingsStore,
                         stateHolder = stateHolder,
                         onNavigateBack = { currentSubScreen = SubScreen.None },
-                        onOpenFullScreenTwin = { currentSubScreen = SubScreen.Twin }
+                        onOpenFullScreenTwin = { currentSubScreen = SubScreen.Twin },
+                        showMapping = isAdmin
                     )
                 }
                 is SubScreen.Twin -> {
