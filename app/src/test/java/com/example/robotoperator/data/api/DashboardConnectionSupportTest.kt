@@ -71,7 +71,18 @@ class DashboardConnectionSupportTest {
         assertEquals("http://10.0.2.2:8000", validateBackendEndpoint("http://10.0.2.2:8000", BackendEnvironment.DEVELOPMENT))
         assertEquals("https://192.168.4.2:8021", validateBackendEndpoint("https://192.168.4.2:8021", BackendEnvironment.DEVELOPMENT))
         assertThrows(IllegalArgumentException::class.java) {
-            validateBackendEndpoint("http://192.168.4.2:8021", BackendEnvironment.DEVELOPMENT)
+            validateBackendEndpoint("http://192.168.4.2:8021", BackendEnvironment.DEVELOPMENT, allowDebugLan = false)
+        }
+        // Debug builds may reach a LAN/Termux backend over cleartext; public hosts never.
+        assertEquals(
+            "http://192.168.4.2:8021",
+            validateBackendEndpoint("http://192.168.4.2:8021", BackendEnvironment.DEVELOPMENT, allowDebugLan = true)
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            validateBackendEndpoint("http://example.test:8021", BackendEnvironment.DEVELOPMENT, allowDebugLan = true)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            validateBackendEndpoint("http://192.168.4.2:8021", BackendEnvironment.STAGING, allowDebugLan = true)
         }
         try {
             validateBackendEndpoint("http://localhost:8000", BackendEnvironment.PRODUCTION)

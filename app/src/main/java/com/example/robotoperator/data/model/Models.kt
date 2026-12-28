@@ -134,7 +134,10 @@ data class RoverTelemetry(
     val route_count: Int = 0,
     val wifi_clients: Int? = null,
     val uptime_s: Long? = null,
-    val selected_route: Int? = null
+    val selected_route: Int? = null,
+    // ROS 2 gateway telemetry: [front, left, right] in metres, null when not reported.
+    val ultrasonic_m: List<Float>? = null,
+    val localization_status: String? = null
 )
 
 @JsonClass(generateAdapter = true)

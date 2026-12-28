@@ -1,5 +1,6 @@
 package com.example.robotoperator.data.prefs
 
+import com.example.BuildConfig
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 enum class BackendEnvironment(val label: String) {
@@ -10,10 +11,24 @@ enum class BackendEnvironment(val label: String) {
 
 private val developmentCleartextHosts = setOf("localhost", "127.0.0.1", "10.0.2.2")
 
+private fun isPrivateLanHost(host: String): Boolean {
+    val parts = host.split('.')
+    if (parts.size != 4) return false
+    val octets = parts.map { it.toIntOrNull() ?: return false }
+    if (octets.any { it !in 0..255 }) return false
+    return octets[0] == 10 ||
+        (octets[0] == 192 && octets[1] == 168) ||
+        (octets[0] == 172 && octets[1] in 16..31)
+}
+
 /**
  * Normalizes a backend URL and permits cleartext only for development targets.
  */
-internal fun validateBackendEndpoint(raw: String, environment: BackendEnvironment): String {
+internal fun validateBackendEndpoint(
+    raw: String,
+    environment: BackendEnvironment,
+    allowDebugLan: Boolean = BuildConfig.DEBUG
+): String {
     val input = raw.trim()
     require(input.isNotBlank()) { "Enter a backend URL." }
 
@@ -28,11 +43,10 @@ internal fun validateBackendEndpoint(raw: String, environment: BackendEnvironmen
     }
 
     if (url.scheme == "http") {
-        require(
-            environment == BackendEnvironment.DEVELOPMENT &&
-                url.host in developmentCleartextHosts
-        ) {
-            "HTTP is allowed only for Development loopback/emulator hosts."
+        val allowedDevHost = url.host in developmentCleartextHosts ||
+            (allowDebugLan && isPrivateLanHost(url.host))
+        require(environment == BackendEnvironment.DEVELOPMENT && allowedDevHost) {
+            "HTTP is allowed only for Development loopback/emulator hosts (private LAN in debug builds)."
         }
     } else {
         require(url.scheme == "https") { "Backend endpoints must use HTTPS." }

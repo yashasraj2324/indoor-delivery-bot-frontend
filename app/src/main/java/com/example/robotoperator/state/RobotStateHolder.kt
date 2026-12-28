@@ -36,6 +36,18 @@ class RobotStateHolder {
     private val _roverTelemetry = MutableStateFlow(RoverTelemetry())
     val roverTelemetry: StateFlow<RoverTelemetry> = _roverTelemetry.asStateFlow()
 
+    // Bumped whenever the backend pushes a delivery.status event, so screens can refetch.
+    private val _deliveryStatusTick = MutableStateFlow(0)
+    val deliveryStatusTick: StateFlow<Int> = _deliveryStatusTick.asStateFlow()
+
+    fun notifyDeliveryStatusChanged() {
+        _deliveryStatusTick.update { it + 1 }
+    }
+
+    fun updateSlamState(slamState: String) {
+        _robotStatus.update { it.copy(slam_state = slamState) }
+    }
+
     fun updateRoverTelemetry(telemetry: RoverTelemetry) {
         _roverTelemetry.value = telemetry
     }

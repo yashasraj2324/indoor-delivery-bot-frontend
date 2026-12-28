@@ -157,6 +157,12 @@ fun DashboardScreen(
         }
     }
 
+    // The backend pushes delivery.status over /ws/dashboard; refetch when it does.
+    val deliveryStatusTick by stateHolder.deliveryStatusTick.collectAsState()
+    LaunchedEffect(deliveryStatusTick) {
+        if (deliveryStatusTick > 0) loadDeliveries()
+    }
+
     LaunchedEffect(canAdministerRobot) {
         scope.launch {
             try {

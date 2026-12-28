@@ -3,11 +3,11 @@ package com.example.robotoperator.data.api
 import android.util.Log
 import com.example.robotoperator.data.model.Pose
 import com.example.robotoperator.data.model.RobotStatus
-import com.example.robotoperator.data.model.RoverTelemetry
 import com.example.robotoperator.data.prefs.ServerSettingsStore
 import com.example.robotoperator.state.RobotStateHolder
 import com.example.robotoperator.state.DashboardConnectionState
 import com.squareup.moshi.Moshi
+import com.squareup.moshi.Types
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import kotlinx.coroutines.*
 import okhttp3.*
@@ -34,6 +34,9 @@ class DashboardWebSocketClient(
     private val moshi = Moshi.Builder().add(KotlinJsonAdapterFactory()).build()
     private val robotStatusAdapter = moshi.adapter(RobotStatus::class.java)
     private val poseAdapter = moshi.adapter(Pose::class.java)
+    private val payloadMapAdapter = moshi.adapter<Map<String, Any?>>(
+        Types.newParameterizedType(Map::class.java, String::class.java, Any::class.java)
+    )
 
     private var webSocket: WebSocket? = null
     private val coroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -258,41 +261,13 @@ class DashboardWebSocketClient(
                     if (!connectionState.isNullOrBlank()) {
                         stateHolder.updateConnectionState(connectionState)
                     }
-                    if (payloadObj != null) {
-                        stateHolder.updateRoverTelemetry(
-                            RoverTelemetry(
-                                rover_state = payloadObj.optString("rover_state"),
-                                rover_mode = payloadObj.optString("rover_mode"),
-                                front_distance_cm = if (payloadObj.has("front_distance_cm")) {
-                                    payloadObj.optDouble("front_distance_cm").toFloat()
-                                } else {
-                                    null
-                                },
-                                obstacle_threshold_cm = if (payloadObj.has("obstacle_threshold_cm")) {
-                                    payloadObj.optDouble("obstacle_threshold_cm").toFloat()
-                                } else {
-                                    null
-                                },
-                                route_count = payloadObj.optInt("route_count"),
-                                wifi_clients = if (payloadObj.has("wifi_clients")) {
-                                    payloadObj.optInt("wifi_clients")
-                                } else {
-                                    null
-                                },
-                                uptime_s = if (payloadObj.has("uptime_s")) {
-                                    payloadObj.optLong("uptime_s")
-                                } else {
-                                    null
-                                },
-                                selected_route = if (payloadObj.has("selected_route")) {
-                                    payloadObj.optInt("selected_route")
-                                } else {
-                                    null
-                                }
-                            )
-                        )
+                    payloadMapAdapter.fromJson(payloadStr)?.let { map ->
+                        val telemetry = roverTelemetryFromPayload(map)
+                        stateHolder.updateRoverTelemetry(telemetry)
+                        telemetry.localization_status?.let { stateHolder.updateSlamState(it) }
                     }
                 }
+                "delivery.status" -> stateHolder.notifyDeliveryStatusChanged()
                 "robot.emergency_stop" -> {
                     stateHolder.updateSafetyState("EMERGENCY_STOP", payloadObj?.optString("timestamp")?.takeIf { it.isNotBlank() && it != "null" })
                     val reason = payloadObj?.optString("reason")
