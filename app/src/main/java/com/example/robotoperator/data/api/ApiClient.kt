@@ -47,7 +47,7 @@ class ApiClient(private val settingsStore: ServerSettingsStore) {
                 }
                 val request = requestBuilder.build()
                 val longRunningDeliveryCall = request.url.encodedPath.matches(
-                    Regex(".*/deliveries/[^/]+/(dispatch|confirm-pickup|confirm-loading)")
+                    Regex(".*/deliveries/[^/]+/(dispatch|confirm-pickup|confirm-loading|verify-qr)")
                 )
                 if (longRunningDeliveryCall) {
                     chain.withReadTimeout(130, TimeUnit.SECONDS).proceed(request)

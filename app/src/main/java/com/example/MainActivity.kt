@@ -1,5 +1,6 @@
 package com.example
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -24,9 +25,23 @@ import com.example.ui.theme.RobotOperatorTheme
 
 class MainActivity : ComponentActivity() {
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        offerQrLink(intent)
+    }
+
+    /** A camera/QR reader opened smartmate://verify?... : hand it to the delivery screen (validated there). */
+    private fun offerQrLink(intent: Intent?) {
+        if (intent?.action == Intent.ACTION_VIEW) {
+            com.example.robotoperator.data.model.QrScanInbox.offer(intent.dataString)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        offerQrLink(intent)
 
         setContent {
             RobotOperatorTheme {

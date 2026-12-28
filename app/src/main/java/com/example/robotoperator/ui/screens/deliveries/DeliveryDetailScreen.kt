@@ -35,6 +35,8 @@ import com.example.robotoperator.data.model.deliveryProgressIndex
 import com.example.robotoperator.data.model.deliveryProgressSteps
 import com.example.robotoperator.data.model.deliveryLifecycleIndex
 import com.example.robotoperator.data.model.deliveryLifecycleSteps
+import com.example.robotoperator.data.model.QrScanInbox
+import com.example.robotoperator.data.model.QrVerification
 import com.example.robotoperator.data.model.isDeliveryActionVisible
 import com.example.robotoperator.data.model.isDeliveryLifecycleComplete
 import com.example.robotoperator.ui.components.KeyValRow
@@ -61,6 +63,37 @@ fun DeliveryDetailScreen(
     var pendingAction by remember { mutableStateOf<DeliveryAction?>(null) }
     var isExecutingAction by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    var qrError by remember { mutableStateOf<String?>(null) }
+    var qrCode by remember { mutableStateOf("") }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val pendingScan by QrScanInbox.pending.collectAsState()
+
+    fun verifyQr(raw: String) {
+        val scan = QrVerification.parse(raw)
+        val body = scan?.let { QrVerification.requestFor(it, deliveryId) }
+        if (body == null) {
+            qrError = if (scan?.deliveryId != null) "This QR belongs to a different delivery." else "That is not a delivery verification code."
+            return
+        }
+        if (isExecutingAction) return
+        isExecutingAction = true
+        qrError = null
+        scope.launch {
+            try {
+                delivery = apiClient.getService().verifyDeliveryQr(deliveryId, body)
+                qrCode = ""
+            } catch (e: CancellationException) { throw e
+            } catch (e: Exception) { qrError = ApiErrorParser.parse(e).message
+            } finally { isExecutingAction = false }
+        }
+    }
+
+    // A scan made with the phone's own camera arrives as a smartmate:// link.
+    LaunchedEffect(pendingScan, delivery?.status) {
+        val raw = pendingScan ?: return@LaunchedEffect
+        val d = delivery ?: return@LaunchedEffect
+        if (QrVerification.isAwaitingVerification(d)) { QrScanInbox.consume(); verifyQr(raw) }
+    }
 
     suspend fun fetchDelivery() {
         try {
@@ -498,6 +531,50 @@ fun DeliveryDetailScreen(
                             style = SmartMateType.bodySm,
                             color = TextSecondary
                         )
+                    }
+                }
+
+                // Recipient verification by QR: scan the code on the rover's screen once it has arrived.
+                if (QrVerification.isAwaitingVerification(d)) {
+                    Card(
+                        shape = RoundedCornerShape(Radius.md),
+                        colors = CardDefaults.cardColors(containerColor = PureWhite),
+                        modifier = Modifier.fillMaxWidth().border(1.dp, BorderHairline, RoundedCornerShape(Radius.md)).testTag("qr_verify_card")
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth().padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                            Text("VERIFY DELIVERY", style = SmartMateType.labelMono, color = TextSecondary)
+                            Text("The rover has arrived. Scan the QR code on its screen to receive your delivery; it then returns to its dock.",
+                                style = SmartMateType.bodySm, color = TextSecondary)
+                            Button(
+                                onClick = {
+                                    // Opens the phone's camera; its QR reader opens the smartmate:// link back in this app.
+                                    try {
+                                        context.startActivity(android.content.Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
+                                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                                    } catch (_: Exception) {
+                                        qrError = "No camera app found. Type the code shown under the QR instead."
+                                    }
+                                },
+                                enabled = !isExecutingAction,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("scan_qr_button"),
+                                shape = RoundedCornerShape(Radius.sm),
+                                colors = ButtonDefaults.buttonColors(containerColor = ActionBlue)
+                            ) { Text("Scan QR to Verify", style = SmartMateType.labelLg) }
+                            OutlinedTextField(
+                                value = qrCode,
+                                onValueChange = { qrCode = it.take(64); qrError = null },
+                                label = { Text("Or type the code under the QR") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth().testTag("qr_code_input")
+                            )
+                            OutlinedButton(
+                                onClick = { verifyQr(qrCode) },
+                                enabled = !isExecutingAction && qrCode.isNotBlank(),
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("verify_code_button"),
+                                shape = RoundedCornerShape(Radius.sm)
+                            ) { Text("Verify code", style = SmartMateType.labelLg) }
+                            qrError?.let { Text(it, style = SmartMateType.bodySm, color = StatusRed, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+                        }
                     }
                 }
 

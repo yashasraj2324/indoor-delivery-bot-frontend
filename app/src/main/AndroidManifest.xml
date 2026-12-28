@@ -27,6 +27,13 @@
 
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- The phone's camera / QR reader opens the robot's delivery QR (smartmate://verify?d=..&t=..) here. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="smartmate" android:host="verify" />
+            </intent-filter>
         </activity>
 
         <provider

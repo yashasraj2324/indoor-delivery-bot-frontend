@@ -43,7 +43,7 @@ fun nextStepHint(delivery: Delivery): String? = when (delivery.status.uppercase(
     "GO_TO_SOURCE" -> "Going to pickup"
     "AT_SOURCE" -> "At pickup / confirm loading"
     "GO_TO_DESTINATION" -> "Going to destination"
-    "ARRIVED" -> "Arrived at ${delivery.destination_name ?: "the destination"}"
+    "ARRIVED" -> "Arrived at ${delivery.destination_name ?: "the destination"} · scan the QR on the rover"
     "DELIVERED" -> "Receipt confirmed · Home"
     "RETURN_HOME" -> "Returning home"
     "HOME" -> "Home"

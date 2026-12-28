@@ -136,6 +136,9 @@ interface ApiService {
     @POST("deliveries/{id}/dispatch")
     suspend fun dispatchDelivery(@Path("id") id: String): Delivery
 
+    @POST("deliveries/{id}/verify-qr")
+    suspend fun verifyDeliveryQr(@Path("id") id: String, @Body body: com.example.robotoperator.data.model.VerifyQrRequest): Delivery
+
     @POST("deliveries/{id}/confirm-pickup")
     suspend fun confirmPickupDelivery(@Path("id") id: String): Delivery
 
