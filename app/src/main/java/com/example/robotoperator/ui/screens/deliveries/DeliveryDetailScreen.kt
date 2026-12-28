@@ -67,6 +67,15 @@ fun DeliveryDetailScreen(
     var qrCode by remember { mutableStateOf("") }
     val context = androidx.compose.ui.platform.LocalContext.current
     val pendingScan by QrScanInbox.pending.collectAsState()
+    var showScanner by remember { mutableStateOf(false) }
+    var cameraDenied by remember { mutableStateOf(false) }
+    val cameraPermission = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        cameraDenied = !granted
+        if (granted) showScanner = true
+        else qrError = "Camera permission denied. Type the code shown under the QR instead."
+    }
 
     fun verifyQr(raw: String) {
         val scan = QrVerification.parse(raw)
@@ -535,6 +544,13 @@ fun DeliveryDetailScreen(
                 }
 
                 // Recipient verification by QR: scan the code on the rover's screen once it has arrived.
+                if (showScanner && QrVerification.isAwaitingVerification(d)) {
+                    QrScannerDialog(
+                        deliveryId = deliveryId,
+                        onScanned = { raw -> showScanner = false; verifyQr(raw) },
+                        onDismiss = { showScanner = false }
+                    )
+                }
                 if (QrVerification.isAwaitingVerification(d)) {
                     Card(
                         shape = RoundedCornerShape(Radius.md),
@@ -547,13 +563,11 @@ fun DeliveryDetailScreen(
                                 style = SmartMateType.bodySm, color = TextSecondary)
                             Button(
                                 onClick = {
-                                    // Opens the phone's camera; its QR reader opens the smartmate:// link back in this app.
-                                    try {
-                                        context.startActivity(android.content.Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
-                                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-                                    } catch (_: Exception) {
-                                        qrError = "No camera app found. Type the code shown under the QR instead."
-                                    }
+                                    qrError = null
+                                    val granted = androidx.core.content.ContextCompat.checkSelfPermission(
+                                        context, android.Manifest.permission.CAMERA
+                                    ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                                    if (granted) showScanner = true else cameraPermission.launch(android.Manifest.permission.CAMERA)
                                 },
                                 enabled = !isExecutingAction,
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("scan_qr_button"),
