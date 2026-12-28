@@ -82,17 +82,17 @@ class FrontendContractTest {
         assertEquals(deliveryProgressSteps.lastIndex, deliveryProgressIndex(delivery))
 
         val initialIdle = Delivery(id = "initial", status = "IDLE")
-        val homeIntermediate = Delivery(id = "home", status = "HOME")
+        val home = Delivery(id = "home", status = "HOME")   // HOME is now the terminal "completed" state
         assertFalse(isDeliveryLifecycleComplete(initialIdle))
         assertEquals(-1, deliveryProgressIndex(initialIdle))
-        assertFalse(isDeliveryLifecycleComplete(homeIntermediate))
-        assertEquals(deliveryProgressSteps.lastIndex, deliveryProgressIndex(homeIntermediate))
+        assertTrue(isDeliveryLifecycleComplete(home))   // older rows that ended HOME -> IDLE stay recognised above
+        assertEquals(deliveryProgressSteps.lastIndex, deliveryProgressIndex(home))
     }
 
     @Test
     fun hidesAdministratorOnlyDeliveryActionsFromStandardUsers() {
-        // regular users book, start, track and cancel their OWN deliveries (backend enforces ownership)
-        assertTrue(isDeliveryActionVisible("USER", DeliveryAction.DISPATCH))
+        // a user books, tracks and cancels their OWN deliveries; approving & dispatching is ADMIN-only
+        assertFalse(isDeliveryActionVisible("USER", DeliveryAction.DISPATCH))
         assertTrue(isDeliveryActionVisible("USER", DeliveryAction.CANCEL))
         assertTrue(isDeliveryActionVisible("USER", DeliveryAction.CONFIRM_PICKUP))
         assertTrue(isDeliveryActionVisible("ADMIN", DeliveryAction.DISPATCH))

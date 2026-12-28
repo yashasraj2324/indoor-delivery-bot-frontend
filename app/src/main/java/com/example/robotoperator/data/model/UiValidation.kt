@@ -6,7 +6,7 @@ fun finiteCoordinate(value: String): Double? = value.trim().toDoubleOrNull()?.ta
 fun isDeliveryActionAvailable(delivery: Delivery, action: DeliveryAction): Boolean {
     if (isDeliveryLifecycleComplete(delivery)) return false
     return when (action) {
-        DeliveryAction.DISPATCH -> delivery.status.equals("IDLE", ignoreCase = true)
+        DeliveryAction.DISPATCH -> delivery.status.equals("IDLE", ignoreCase = true)   // = approve & dispatch (admin)
         // The backend accepts the loading confirmation while the rover waits at
         // the pickup point, which the backend may report as GO_TO_SOURCE or
         // AT_SOURCE depending on the last telemetry poll.
@@ -14,8 +14,9 @@ fun isDeliveryActionAvailable(delivery: Delivery, action: DeliveryAction): Boole
         DeliveryAction.CONFIRM_PICKUP -> delivery.status.equals("ARRIVED", ignoreCase = true)
         // An E-stopped delivery can be cancelled too: the operator has to
         // release the robot before it can carry a new parcel.
+        // A booking that is still waiting for approval can be rejected (admin) or withdrawn (requester).
         DeliveryAction.CANCEL -> delivery.status.uppercase() in setOf(
-            "GO_TO_SOURCE", "AT_SOURCE", "GO_TO_DESTINATION", "ARRIVED", "EMERGENCY_STOP"
+            "IDLE", "GO_TO_SOURCE", "AT_SOURCE", "GO_TO_DESTINATION", "ARRIVED", "EMERGENCY_STOP"
         )
     }
 }

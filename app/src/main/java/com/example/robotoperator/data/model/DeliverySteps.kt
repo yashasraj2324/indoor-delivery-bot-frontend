@@ -15,6 +15,7 @@ fun hasPickupLeg(delivery: Delivery): Boolean =
 
 /** Dock to destination to QR to dock: BOOKED - TRAVEL - VERIFY - RETURN. No pickup or loading step. */
 private fun dockDeliverySteps(delivery: Delivery): List<DeliveryStep> {
+    if (delivery.stop_count > 1) return multiStopSteps(delivery)
     val current = when (delivery.status.uppercase()) {
         "IDLE" -> 0
         "GO_TO_DESTINATION" -> 1
@@ -65,14 +66,14 @@ fun deliverySteps(delivery: Delivery): List<DeliveryStep> {
 
 /** One line telling the operator what happens next on this delivery. */
 fun nextStepHint(delivery: Delivery): String? = when (delivery.status.uppercase()) {
-    "IDLE" -> "Booked · queued"
+    "IDLE" -> if (DeliveryWorkflow.awaitingApproval(delivery)) DeliveryWorkflow.AWAITING_APPROVAL_TEXT else "Booked · queued"
     "GO_TO_SOURCE" -> "Going to pickup"
     "AT_SOURCE" -> "At pickup / confirm loading"
-    "GO_TO_DESTINATION" -> "Going to destination"
-    "ARRIVED" -> "Arrived at ${delivery.destination_name ?: "the destination"} · scan the QR on the rover"
+    "GO_TO_DESTINATION" -> "Going to ${currentStopName(delivery) ?: "destination"}${stopOf(delivery)}"
+    "ARRIVED" -> "Arrived at ${currentStopName(delivery) ?: "the destination"}${stopOf(delivery)} · scan the QR on the rover"
     "DELIVERED" -> "Receipt confirmed · Home"
-    "RETURN_HOME" -> "Returning home"
-    "HOME" -> "Home"
+    "RETURN_HOME" -> "Returning to the dock"
+    "HOME" -> "Completed · back at the dock"
     "EMERGENCY_STOP" -> "Emergency stop - reset it, then cancel this delivery"
     "CANCELLED" -> deliveryFailureReason(delivery) ?: "Cancelled"
     else -> null
@@ -101,7 +102,7 @@ fun deliveryFailureReason(delivery: Delivery): String? {
 /** The single action the operator may take on this delivery right now. */
 fun nextDeliveryAction(delivery: Delivery): DeliveryAction? = when {
     isDeliveryLifecycleComplete(delivery) -> null
-    delivery.status.equals("IDLE", ignoreCase = true) -> DeliveryAction.DISPATCH
+    delivery.status.equals("IDLE", ignoreCase = true) -> DeliveryAction.DISPATCH   // the admin approves; a user only sees "waiting"
     delivery.status.uppercase() in setOf("GO_TO_SOURCE", "AT_SOURCE") -> DeliveryAction.CONFIRM_LOADING
     delivery.status.equals("ARRIVED", ignoreCase = true) -> DeliveryAction.CONFIRM_PICKUP
     else -> null
@@ -109,8 +110,34 @@ fun nextDeliveryAction(delivery: Delivery): DeliveryAction? = when {
 
 /** Button label for the action that is due. */
 fun deliveryActionLabel(action: DeliveryAction): String = when (action) {
-    DeliveryAction.DISPATCH -> "Dispatch"
+    DeliveryAction.DISPATCH -> "Approve & Dispatch"
     DeliveryAction.CONFIRM_LOADING -> "Confirm loading"
     DeliveryAction.CONFIRM_PICKUP -> "Confirm pickup"
     DeliveryAction.CANCEL -> "Cancel delivery"
 }
+
+/** BOOKED - STOP 1 - ... - STOP n - RETURN. The current stop is where the rover is heading or standing. */
+private fun multiStopSteps(delivery: Delivery): List<DeliveryStep> {
+    val n = delivery.stop_count
+    val current = when (delivery.status.uppercase()) {
+        "IDLE" -> 0
+        "GO_TO_DESTINATION", "ARRIVED" -> 1 + delivery.current_stop_index.coerceIn(0, n - 1)
+        "DELIVERED", "RETURN_HOME" -> n + 1
+        "HOME" -> -1
+        else -> if (isDeliveryLifecycleComplete(delivery)) -1 else 0
+    }
+    val labels = listOf("BOOKED") + (1..n).map { "STOP $it" } + "RETURN"
+    return labels.mapIndexed { index, label ->
+        DeliveryStep(label, when {
+            current < 0 || index < current -> DeliveryStepState.DONE
+            index == current -> DeliveryStepState.CURRENT
+            else -> DeliveryStepState.TODO
+        })
+    }
+}
+
+private fun currentStopName(d: Delivery): String? =
+    d.stop_names.getOrNull(d.current_stop_index)?.takeIf { it.isNotBlank() }
+        ?: if (d.current_stop_index == 0) d.destination_name else null
+
+private fun stopOf(d: Delivery): String = if (d.stop_count > 1) " (stop ${d.current_stop_index + 1} of ${d.stop_count})" else ""

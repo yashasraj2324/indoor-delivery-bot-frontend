@@ -8,7 +8,10 @@ val deliveryProgressSteps = listOf(
 )
 
 fun isDeliveryLifecycleComplete(delivery: Delivery): Boolean =
-    delivery.status.equals("DELIVERED", ignoreCase = true) ||
+    delivery.completed == true ||
+        delivery.status.equals("DELIVERED", ignoreCase = true) ||
+        // HOME is the terminal "completed" state: handed over, and the rover is back at the dock.
+        delivery.status.equals("HOME", ignoreCase = true) ||
         (delivery.status.equals("IDLE", ignoreCase = true) &&
             delivery.history.lastOrNull()?.let {
                 it.from.equals("HOME", ignoreCase = true) &&

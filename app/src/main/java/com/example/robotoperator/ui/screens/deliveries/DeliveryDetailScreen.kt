@@ -29,6 +29,7 @@ import com.example.robotoperator.data.api.ApiClient
 import com.example.robotoperator.data.api.ApiErrorParser
 import com.example.robotoperator.data.model.Delivery
 import com.example.robotoperator.data.model.DeliveryAction
+import com.example.robotoperator.data.model.DeliveryWorkflow
 import com.example.robotoperator.data.model.DeliveryHistoryItem
 import com.example.robotoperator.data.model.Destination
 import com.example.robotoperator.data.model.deliveryProgressIndex
@@ -38,6 +39,7 @@ import com.example.robotoperator.data.model.deliveryLifecycleSteps
 import com.example.robotoperator.data.model.QrScanInbox
 import com.example.robotoperator.data.model.QrVerification
 import com.example.robotoperator.data.model.isDeliveryActionVisible
+import com.example.robotoperator.data.model.isAdministratorRole
 import com.example.robotoperator.data.model.isDeliveryLifecycleComplete
 import com.example.robotoperator.ui.components.KeyValRow
 import com.example.robotoperator.ui.components.StatusBadge
@@ -62,6 +64,8 @@ fun DeliveryDetailScreen(
     var fetchError by remember { mutableStateOf<String?>(null) }
     var pendingAction by remember { mutableStateOf<DeliveryAction?>(null) }
     var isExecutingAction by remember { mutableStateOf(false) }
+    var confirmReturn by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var qrError by remember { mutableStateOf<String?>(null) }
     var qrCode by remember { mutableStateOf("") }
@@ -139,12 +143,53 @@ fun DeliveryDetailScreen(
         }
     }
 
+    if (confirmReturn) {
+        AlertDialog(
+            onDismissRequest = { if (!isExecutingAction) confirmReturn = false },
+            title = { Text("Send the rover back to the dock?") },
+            text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("The current leg is abandoned and the rover drives home. If its emergency stop is latched it will refuse until someone clears it on the rover; this app never clears it.")
+                actionError?.let { Text(it, color = StatusRed, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+            } },
+            confirmButton = { TextButton(enabled = !isExecutingAction, onClick = {
+                isExecutingAction = true; actionError = null
+                scope.launch {
+                    try { delivery = apiClient.getService().returnDeliveryToDock(deliveryId); confirmReturn = false }
+                    catch (e: CancellationException) { throw e }
+                    catch (e: Exception) { actionError = ApiErrorParser.parse(e).message }
+                    finally { isExecutingAction = false }
+                }
+            }) { Text(if (isExecutingAction) "Sending…" else "Return to Dock") } },
+            dismissButton = { TextButton(enabled = !isExecutingAction, onClick = { confirmReturn = false; actionError = null }) { Text("Back") } }
+        )
+    }
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { if (!isExecutingAction) confirmDelete = false },
+            title = { Text("Delete this delivery?") },
+            text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("It is removed from the history for good. Only cancelled or stopped deliveries can be deleted.")
+                actionError?.let { Text(it, color = StatusRed) }
+            } },
+            confirmButton = { TextButton(enabled = !isExecutingAction, onClick = {
+                isExecutingAction = true; actionError = null
+                scope.launch {
+                    try { apiClient.getService().deleteDelivery(deliveryId); confirmDelete = false; onNavigateBack() }
+                    catch (e: CancellationException) { throw e }
+                    catch (e: Exception) { actionError = ApiErrorParser.parse(e).message }
+                    finally { isExecutingAction = false }
+                }
+            }) { Text(if (isExecutingAction) "Deleting…" else "Delete", color = StatusRed) } },
+            dismissButton = { TextButton(enabled = !isExecutingAction, onClick = { confirmDelete = false; actionError = null }) { Text("Back") } }
+        )
+    }
+
     pendingAction?.let { action ->
         val stillAvailable = delivery?.let { isDeliveryActionVisible(userRole, action) && isDeliveryActionAvailable(it, action) } == true
         AlertDialog(
             onDismissRequest = { if (!isExecutingAction) pendingAction = null },
             title = { Text(when(action) {
-                DeliveryAction.DISPATCH -> "Start this delivery?"
+                DeliveryAction.DISPATCH -> "Approve & dispatch this delivery?"
                 DeliveryAction.CONFIRM_PICKUP -> "Confirm package received?"
                 DeliveryAction.CONFIRM_LOADING -> "Confirm package loaded?"
                 DeliveryAction.CANCEL -> "Request cancellation?"
@@ -633,13 +678,13 @@ fun DeliveryDetailScreen(
                         availableActions.forEach { action ->
                             val isPrimary = action == primaryAction
                             val label = when (action) {
-                                DeliveryAction.DISPATCH -> "Dispatch"
+                                DeliveryAction.DISPATCH -> "Approve & Dispatch"
                                 DeliveryAction.CONFIRM_PICKUP -> "Confirm pickup"
                                 DeliveryAction.CONFIRM_LOADING -> "Confirm loading"
-                                DeliveryAction.CANCEL -> "Cancel delivery"
+                                DeliveryAction.CANCEL -> if (DeliveryWorkflow.awaitingApproval(d)) "Reject / cancel booking" else "Cancel delivery"
                             }
                             val hint = when (action) {
-                                DeliveryAction.DISPATCH -> "The rover leaves the dock for the destination."
+                                DeliveryAction.DISPATCH -> "Approves this booking: the rover leaves the dock and visits every stop in order."
                                 DeliveryAction.CONFIRM_LOADING -> "Only for deliveries with a separate pickup point: the rover starts the route."
                                 DeliveryAction.CONFIRM_PICKUP -> "Step 3 - the recipient already verified the code on the rover."
                                 DeliveryAction.CANCEL -> "Stops the mission. It does not confirm the rover stopped."
@@ -679,6 +724,32 @@ fun DeliveryDetailScreen(
                                     shape = RoundedCornerShape(Radius.sm)
                                 ) { Text(label, style = SmartMateType.labelLg) }
                             }
+                        }
+                        if (DeliveryWorkflow.awaitingApproval(d) && !isAdministratorRole(userRole)) {
+                            Text(DeliveryWorkflow.AWAITING_APPROVAL_TEXT, style = SmartMateType.labelMd, color = StatusAmber,
+                                modifier = Modifier.testTag("awaiting_approval_banner"))
+                        }
+                        // Admin: the road is blocked or the rover is stuck, so send it home.
+                        if (DeliveryWorkflow.canReturnToDock(userRole, d)) {
+                            OutlinedButton(
+                                onClick = { confirmReturn = true },
+                                enabled = !isExecutingAction && fetchError == null,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("return_to_dock_button"),
+                                shape = RoundedCornerShape(Radius.sm)
+                            ) {
+                                Column(modifier = Modifier.padding(vertical = 2.dp)) {
+                                    Text("Return to Dock", style = SmartMateType.labelLg)
+                                    Text("Abandons this leg and drives the rover home.", style = SmartMateType.bodySm, color = TextSecondary)
+                                }
+                            }
+                        }
+                        if (DeliveryWorkflow.canDelete(userRole, null, d) || (d.status.uppercase() in setOf("CANCELLED", "EMERGENCY_STOP") && !isAdministratorRole(userRole))) {
+                            OutlinedButton(
+                                onClick = { confirmDelete = true },
+                                enabled = !isExecutingAction,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("delete_delivery_button"),
+                                shape = RoundedCornerShape(Radius.sm)
+                            ) { Text("Delete", color = StatusRed) }
                         }
                         if (isExecutingAction) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                         fetchError?.let { Text("Updates unavailable: $it. Retrying automatically.", style = SmartMateType.bodySm, color = StatusRed, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }

@@ -21,6 +21,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import com.example.robotoperator.data.model.isDeliveryLifecycleComplete
 import com.example.robotoperator.data.model.DeliveryAction
+import com.example.robotoperator.data.model.DeliveryWorkflow
+import com.example.robotoperator.data.model.StopPlan
 import com.example.robotoperator.data.model.deliveryActionLabel
 import com.example.robotoperator.data.model.nextDeliveryAction
 import com.example.robotoperator.data.model.DeliveryDefaults
@@ -74,23 +76,28 @@ fun DeliveriesScreen(
     var createError by remember { mutableStateOf<String?>(null) }
     var pendingAction by remember { mutableStateOf<Pair<DeliveryAction, String>?>(null) }
     var isExecutingAction by remember { mutableStateOf(false) }
+    var extraStops by remember { mutableStateOf<List<String>>(emptyList()) }
+    var pendingDelete by remember { mutableStateOf<String?>(null) }
+    var confirmClear by remember { mutableStateOf(false) }
     var actionError by remember { mutableStateOf<String?>(null) }
     // The design's receipt card: the code the recipient reads off the rover.
     var verificationCode by rememberSaveable { mutableStateOf("") }
     val searchFiltered = deliveries.filter { search.isBlank() ||
         it.id.contains(search, true) || it.destination_name.orEmpty().contains(search, true) || it.source_name.orEmpty().contains(search, true) ||
-        (if (isDeliveryLifecycleComplete(it)) "Completed" else it.status).contains(search, true) }
+        DeliveryWorkflow.statusLabel(it).contains(search, true) }
     // The design's segmented filter: what still needs the operator, what is
     // finished, and everything the backend has recorded.
     val filteredDeliveries = searchFiltered.filter {
         when (statusFilter) {
-            "ACTIVE" -> !isDeliveryLifecycleComplete(it)
-            "COMPLETED" -> isDeliveryLifecycleComplete(it)
+            "ACTIVE" -> DeliveryWorkflow.bucket(it) == "ACTIVE"
+            "COMPLETED" -> DeliveryWorkflow.bucket(it) == "COMPLETED"
+            "CANCELLED" -> DeliveryWorkflow.bucket(it) == "CANCELLED"
             else -> true
         }
     }
-    val activeCount = searchFiltered.count { !isDeliveryLifecycleComplete(it) }
-    val completedCount = searchFiltered.size - activeCount
+    val activeCount = searchFiltered.count { DeliveryWorkflow.bucket(it) == "ACTIVE" }
+    val completedCount = searchFiltered.count { DeliveryWorkflow.bucket(it) == "COMPLETED" }
+    val cancelledCount = searchFiltered.count { DeliveryWorkflow.bucket(it) == "CANCELLED" }
     val robotStatus by stateHolder.robotStatus.collectAsState()
     val currentUser by authManager.currentUser.collectAsState()
     val isAdmin = isAdministratorRole(currentUser?.role)
@@ -181,6 +188,7 @@ fun DeliveriesScreen(
                     TextButton(
                         onClick = {
                             selectedDestinationId = null
+                            extraStops = emptyList()
                             selectedSourceId = null
                             destinationSearch = ""
                             createError = null
@@ -220,7 +228,8 @@ fun DeliveriesScreen(
             ) {
                 listOf(
                     "ACTIVE" to "Active ($activeCount)",
-                    "COMPLETED" to "Completed",
+                    "COMPLETED" to "Completed ($completedCount)",
+                    "CANCELLED" to "Cancelled ($cancelledCount)",
                     "ALL" to "All"
                 ).forEach { (key, label) ->
                     FilterChip(
@@ -233,6 +242,14 @@ fun DeliveriesScreen(
                             .testTag("delivery_filter_$key")
                     )
                 }
+            }
+
+            if (isAdmin && DeliveryWorkflow.clearableCount(deliveries) > 0) {
+                OutlinedButton(
+                    onClick = { confirmClear = true },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("clear_cancelled_button"),
+                    shape = RoundedCornerShape(Radius.sm)
+                ) { Text("Clear cancelled & stopped (${DeliveryWorkflow.clearableCount(deliveries)})", color = StatusRed) }
             }
 
             if (!errorMessage.isNullOrBlank()) {
@@ -379,7 +396,7 @@ fun DeliveriesScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         StatusBadge(
-                                            status = if (isDeliveryLifecycleComplete(delivery)) "COMPLETED" else delivery.status
+                                            status = DeliveryWorkflow.statusLabel(delivery)
                                         )
                                         Spacer(modifier = Modifier.width(Spacing.sm))
                                         Text(
@@ -391,7 +408,9 @@ fun DeliveriesScreen(
                                     }
 
                                     Text(
-                                        text = listOf(delivery.source_name, delivery.destination_name)
+                                        text = (if (delivery.stop_count > 1)
+                                                listOf(delivery.source_name ?: "Dock") + delivery.stop_names.map { it ?: "?" } + (delivery.source_name ?: "Dock")
+                                            else listOf(delivery.source_name, delivery.destination_name))
                                             .filterNot { it.isNullOrBlank() }
                                             .joinToString(" → ")
                                             .ifBlank { "Delivery ${delivery.id.take(8)}" },
@@ -443,6 +462,29 @@ fun DeliveriesScreen(
                                     // same action the detail screen offers.
                                     val visibleAction = nextAction?.takeIf {
                                         isDeliveryActionVisible(currentUser?.role, it)
+                                    }
+                                    val waitingForAdmin = DeliveryWorkflow.awaitingApproval(delivery) && !isAdmin
+                                    if (waitingForAdmin) {
+                                        Text(
+                                            DeliveryWorkflow.AWAITING_APPROVAL_TEXT,
+                                            style = SmartMateType.labelMd,
+                                            color = StatusAmber,
+                                            modifier = Modifier.fillMaxWidth().testTag("awaiting_approval_${delivery.id}")
+                                        )
+                                    }
+                                    if (DeliveryWorkflow.canReject(currentUser?.role, currentUser?.id, delivery)) {
+                                        OutlinedButton(
+                                            onClick = { pendingAction = DeliveryAction.CANCEL to delivery.id },
+                                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("reject_delivery_${delivery.id}"),
+                                            shape = RoundedCornerShape(Radius.sm)
+                                        ) { Text(if (isAdmin) "Reject" else "Withdraw booking", color = StatusRed) }
+                                    }
+                                    if (DeliveryWorkflow.canDelete(currentUser?.role, currentUser?.id, delivery)) {
+                                        OutlinedButton(
+                                            onClick = { pendingDelete = delivery.id },
+                                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("delete_delivery_${delivery.id}"),
+                                            shape = RoundedCornerShape(Radius.sm)
+                                        ) { Text("Delete", color = StatusRed) }
                                     }
                                     if (visibleAction != null) {
                                         Button(
@@ -509,7 +551,7 @@ fun DeliveriesScreen(
                 title = { Text("Create delivery") },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Choose where to send the rover. It leaves its dock, drives to the destination, and returns to the dock after you scan the QR code it shows.", style = SmartMateType.bodyMd)
+                        Text("Choose where to send the rover. It leaves its dock, drives to each stop in order, and returns to the dock after you scan the QR code at the last one.${if (isAdmin) "" else " An admin approves and dispatches your request."}", style = SmartMateType.bodyMd)
                         createError?.let { Text(it, color = StatusRed, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
                         if (destinations.isEmpty()) {
                             Text(errorMessage ?: "No destinations found. Create one in More > Destinations first.", style = SmartMateType.bodySm, color = StatusRed)
@@ -521,9 +563,36 @@ fun DeliveriesScreen(
                                 destinationId = selectedDestinationId,
                                 enabled = !isCreating,
                                 onSourceSelected = { selectedSourceId = it; selectedDestinationId = null },
-                                onDestinationSelected = { selectedDestinationId = it },
+                                onDestinationSelected = { selectedDestinationId = it; extraStops = extraStops.filterNot { s -> s == it } },
                                 multiStop = multiStop
                             )
+                            if (selectedDestinationId != null) {
+                                val first = destinations.firstOrNull { it.id == selectedDestinationId }
+                                val route = listOfNotNull(selectedDestinationId) + extraStops
+                                val names = route.map { id -> destinations.firstOrNull { it.id == id }?.name ?: "?" }
+                                val dockName = DeliveryDefaults.dock(destinations)?.name ?: "Dock"
+                                Text(StopPlan.summary(dockName, names), style = SmartMateType.labelMd, color = TextPrimary,
+                                    modifier = Modifier.testTag("route_summary"))
+                                extraStops.forEachIndexed { i, id ->
+                                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                        Text("Stop ${i + 2}: ${destinations.firstOrNull { it.id == id }?.name ?: id}", modifier = Modifier.weight(1f), style = SmartMateType.bodySm)
+                                        TextButton(enabled = i > 0, onClick = { extraStops = StopPlan.moveUp(extraStops, i) }) { Text("↑") }
+                                        TextButton(enabled = i < extraStops.lastIndex, onClick = { extraStops = StopPlan.moveDown(extraStops, i) }) { Text("↓") }
+                                        TextButton(onClick = { extraStops = StopPlan.remove(extraStops, id) }) { Text("Remove", color = StatusRed) }
+                                    }
+                                }
+                                val candidates = destinations.filter { d ->
+                                    !d.is_home && d.id != selectedDestinationId && d.id !in extraStops &&
+                                        d.robot_id == first?.robot_id && d.map_id == first?.map_id
+                                }
+                                if (candidates.isNotEmpty() && route.size < StopPlan.MAX_STOPS) {
+                                    Text("Add another stop", style = SmartMateType.labelMono, color = TextSecondary)
+                                    candidates.take(8).forEach { d ->
+                                        TextButton(onClick = { extraStops = StopPlan.add(extraStops, d.id) },
+                                            modifier = Modifier.testTag("add_stop_${d.id}")) { Text("+ ${d.name}") }
+                                    }
+                                }
+                            }
                         }
                     }
                 },
@@ -548,11 +617,12 @@ fun DeliveriesScreen(
                                         CreateDeliveryRequest(
                                             destination_id = destId,
                                             source_id = source?.id,
-                                            robot_id = robotId
+                                            robot_id = robotId,
+                                            extra_stop_ids = extraStops
                                         )
                                     )
-                                    // Dock deliveries start at once: there is no pickup leg or loading step to wait for.
-                                    if (DeliveryDefaults.dock(destinations)?.id == source?.id) {
+                                    // An admin's booking starts at once; a user's booking waits for an admin to approve it.
+                                    if (isAdmin && DeliveryDefaults.dock(destinations)?.id == source?.id) {
                                         try { apiClient.getService().dispatchDelivery(newDel.id) }
                                         catch (e: CancellationException) { throw e }
                                         catch (_: Exception) { /* the detail screen shows the state and the Dispatch retry */ }
@@ -577,7 +647,7 @@ fun DeliveriesScreen(
                         shape = RoundedCornerShape(Radius.sm),
                         colors = ButtonDefaults.buttonColors(containerColor = ActionBlue)
                     ) {
-                        Text(if (isCreating) "Starting…" else "Book & Start", style = SmartMateType.labelLg)
+                        Text(if (isCreating) "Sending…" else if (isAdmin) "Book & Start" else "Request delivery", style = SmartMateType.labelLg)
                     }
                 },
                 dismissButton = {
@@ -585,6 +655,55 @@ fun DeliveriesScreen(
                         Text("Cancel")
                     }
                 }
+            )
+        }
+
+        pendingDelete?.let { id ->
+            AlertDialog(
+                onDismissRequest = { if (!isExecutingAction) pendingDelete = null },
+                title = { Text("Delete this delivery?") },
+                text = {
+                    Column {
+                        Text("It is removed from the history for good. Only cancelled or stopped deliveries can be deleted.", style = SmartMateType.bodyMd)
+                        actionError?.let { Text(it, color = StatusRed) }
+                    }
+                },
+                confirmButton = {
+                    TextButton(enabled = !isExecutingAction, onClick = {
+                        isExecutingAction = true; actionError = null
+                        scope.launch {
+                            try { apiClient.getService().deleteDelivery(id); pendingDelete = null; loadData() }
+                            catch (e: CancellationException) { throw e }
+                            catch (t: Exception) { actionError = ApiErrorParser.parse(t).message }
+                            finally { isExecutingAction = false }
+                        }
+                    }) { Text(if (isExecutingAction) "Deleting…" else "Delete", color = StatusRed) }
+                },
+                dismissButton = { TextButton(enabled = !isExecutingAction, onClick = { pendingDelete = null }) { Text("Back") } }
+            )
+        }
+        if (confirmClear) {
+            AlertDialog(
+                onDismissRequest = { if (!isExecutingAction) confirmClear = false },
+                title = { Text("Clear cancelled & stopped?") },
+                text = {
+                    Column {
+                        Text("Deletes all ${DeliveryWorkflow.clearableCount(deliveries)} cancelled and emergency-stopped deliveries. Completed deliveries are kept.", style = SmartMateType.bodyMd)
+                        actionError?.let { Text(it, color = StatusRed) }
+                    }
+                },
+                confirmButton = {
+                    TextButton(enabled = !isExecutingAction, onClick = {
+                        isExecutingAction = true; actionError = null
+                        scope.launch {
+                            try { apiClient.getService().clearCancelledDeliveries(); confirmClear = false; loadData() }
+                            catch (e: CancellationException) { throw e }
+                            catch (t: Exception) { actionError = ApiErrorParser.parse(t).message }
+                            finally { isExecutingAction = false }
+                        }
+                    }) { Text(if (isExecutingAction) "Clearing…" else "Clear", color = StatusRed) }
+                },
+                dismissButton = { TextButton(enabled = !isExecutingAction, onClick = { confirmClear = false }) { Text("Back") } }
             )
         }
 
@@ -596,10 +715,10 @@ fun DeliveriesScreen(
                 title = {
                     Text(
                         when (action) {
-                            DeliveryAction.DISPATCH -> "Start this delivery?"
+                            DeliveryAction.DISPATCH -> "Approve & dispatch this delivery?"
                             DeliveryAction.CONFIRM_LOADING -> "Confirm package loaded?"
                             DeliveryAction.CONFIRM_PICKUP -> "Confirm package received?"
-                            DeliveryAction.CANCEL -> "Request cancellation?"
+                            DeliveryAction.CANCEL -> "Cancel this delivery?"
                         }
                     )
                 },
@@ -607,10 +726,10 @@ fun DeliveriesScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
                             when (action) {
-                                DeliveryAction.DISPATCH -> "The rover drives to the pickup point and waits. Load the package there, then confirm it."
+                                DeliveryAction.DISPATCH -> "The rover leaves its dock and drives to the destination. At each stop, scan the QR code it shows; after the last stop it returns to the dock."
                                 DeliveryAction.CONFIRM_LOADING -> "The rover starts the saved route to the destination. The recipient verifies the parcel with the code on the rover."
                                 DeliveryAction.CONFIRM_PICKUP -> "Record the hand-over. The recipient normally verifies the parcel with the code shown on the rover."
-                                DeliveryAction.CANCEL -> "This requests cancellation. It does not confirm the rover has physically stopped."
+                                DeliveryAction.CANCEL -> "A booking that was not dispatched yet is simply cancelled. For a delivery in progress this requests the cancellation; it does not confirm the rover has physically stopped."
                             },
                             style = SmartMateType.bodyMd
                         )

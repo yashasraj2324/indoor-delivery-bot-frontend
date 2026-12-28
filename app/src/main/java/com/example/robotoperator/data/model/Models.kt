@@ -390,14 +390,26 @@ data class Delivery(
     // Advisory camera check of the destination's ArUco marker at arrival:
     // VERIFIED | NOT_SEEN | SKIPPED, null while it has not run.
     val marker_check: String? = null,
-    val marker_checked_at: String? = null
+    val marker_checked_at: String? = null,
+    // Who booked it (a user's booking waits for an admin to approve and dispatch it).
+    val requester_id: String? = null,
+    // Every stop in order (stop 0 is the destination); the rover returns to the dock after the last one.
+    val stop_ids: List<String> = emptyList(),
+    val stop_names: List<String?> = emptyList(),
+    val stop_count: Int = 1,
+    val current_stop_index: Int = 0,
+    // Server-side flags: finished (HOME / DELIVERED) and "booked, waiting for an admin".
+    val completed: Boolean? = null,
+    val awaiting_approval: Boolean? = null
 )
 
 @JsonClass(generateAdapter = true)
 data class CreateDeliveryRequest(
     val destination_id: String,
     val robot_id: String,
-    val source_id: String? = null
+    val source_id: String? = null,
+    // Further stops after destination_id, in order (A -> B -> C -> A).
+    val extra_stop_ids: List<String> = emptyList()
 )
 
 // Events (Audit log)
@@ -427,3 +439,7 @@ data class RobotAccessGrant(
     val granted_by: String,
     val granted_at: String
 )
+
+/** Reply of the delivery delete endpoints: the deleted id, or how many rows a bulk clear removed. */
+@JsonClass(generateAdapter = true)
+data class DeletedResponse(val deleted: Any? = null)

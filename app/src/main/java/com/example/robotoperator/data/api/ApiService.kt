@@ -136,6 +136,17 @@ interface ApiService {
     @POST("deliveries/{id}/dispatch")
     suspend fun dispatchDelivery(@Path("id") id: String): Delivery
 
+    // Admin: the road is blocked or the delivery is stuck, so send the rover back to its dock.
+    @POST("deliveries/{id}/return-to-dock")
+    suspend fun returnDeliveryToDock(@Path("id") id: String): Delivery
+
+    // Only CANCELLED and EMERGENCY_STOP deliveries can be deleted (a user: their own; an admin: any).
+    @retrofit2.http.DELETE("deliveries/{id}")
+    suspend fun deleteDelivery(@Path("id") id: String): DeletedResponse
+
+    @retrofit2.http.DELETE("deliveries/cleanup")
+    suspend fun clearCancelledDeliveries(): DeletedResponse
+
     // Admin-only Mode 1 route recording on a ROS 2 rover, relayed by the backend over the robot gateway.
     @POST("robots/{robot_id}/mapping/start")
     suspend fun startMapping(@Path("robot_id") robotId: String, @Body body: com.example.robotoperator.data.model.StartMappingBody): com.example.robotoperator.data.model.MappingCommandResponse
