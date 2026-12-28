@@ -13,6 +13,9 @@ data class RecordMappingBody(val name: String, val kind: String = "destination",
 data class StopMappingBody(val activate_navigation: Boolean = false, val map_name: String? = null)
 
 @JsonClass(generateAdapter = true)
+data class SyncMappingResponse(val status: String = "", val map_name: String? = null, val destinations: List<MappedDestination>? = null)
+
+@JsonClass(generateAdapter = true)
 data class ClearMappingBody(val map_name: String? = null)
 
 @JsonClass(generateAdapter = true)

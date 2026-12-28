@@ -187,6 +187,14 @@ fun MappingPanel(apiClient: ApiClient, onDestinationsChanged: () -> Unit = {}) {
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("mapping_stop")
         ) { Text("Save / Stop Mode 1", style = SmartMateType.labelLg) }
         OutlinedButton(
+            onClick = { call("Sync destinations") { id ->
+                val r = apiClient.getService().syncMappingDestinations(id, ClearMappingBody())
+                MappingCommandResponse(status = r.status, detail = "booking list now matches the rover map", destinations = r.destinations)
+            } },
+            enabled = ready, shape = RoundedCornerShape(Radius.sm),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("mapping_sync")
+        ) { Text("Sync destinations from rover", style = SmartMateType.labelLg) }
+        OutlinedButton(
             onClick = { confirmClear = true }, enabled = ready, shape = RoundedCornerShape(Radius.sm),
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("mapping_clear")
         ) { Text("Clear Map", style = SmartMateType.labelLg, color = StatusRed) }

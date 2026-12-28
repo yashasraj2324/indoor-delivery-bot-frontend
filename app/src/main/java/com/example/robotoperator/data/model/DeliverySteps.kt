@@ -48,8 +48,27 @@ fun nextStepHint(delivery: Delivery): String? = when (delivery.status.uppercase(
     "RETURN_HOME" -> "Returning home"
     "HOME" -> "Home"
     "EMERGENCY_STOP" -> "Emergency stop - reset it, then cancel this delivery"
-    "CANCELLED" -> "Cancelled"
+    "CANCELLED" -> deliveryFailureReason(delivery) ?: "Cancelled"
     else -> null
+}
+
+/**
+ * Why the robot refused or could not start this delivery, in plain words, or null when it was not a rejection.
+ * The backend records `navigation rejected: <CODE>` in the history when the rover declined the goal before moving
+ * (that is a setup problem, not a hardware E-STOP, and the delivery is CANCELLED rather than EMERGENCY_STOP).
+ */
+fun deliveryFailureReason(delivery: Delivery): String? {
+    val reason = delivery.history.lastOrNull { it.reason?.contains("navigation rejected:") == true }?.reason ?: return null
+    val code = reason.substringAfter("navigation rejected:").trim()
+    val where = if (reason.startsWith("return to dock")) "Return to dock" else "Delivery"
+    val text = when {
+        code.startsWith("NO_DESTINATION_NEAR_GOAL") -> "the rover's map has no stop for this destination. Sync the destinations from the rover (Admin > Record Route) or re-record it."
+        code.startsWith("PLANNER_NOT_READY") -> "the rover's delivery mode (Mode 2) is not running."
+        code.startsWith("Refused:") -> "the rover has no fresh position (check the IMU / micro-ROS link)."
+        code.startsWith("unknown destination") -> "the rover has no route to this destination in its map."
+        else -> code
+    }
+    return "$where not started: $text"
 }
 
 /** The single action the operator may take on this delivery right now. */

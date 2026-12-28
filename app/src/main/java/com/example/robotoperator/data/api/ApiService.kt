@@ -149,6 +149,9 @@ interface ApiService {
     @POST("robots/{robot_id}/mapping/clear")
     suspend fun clearMapping(@Path("robot_id") robotId: String, @Body body: com.example.robotoperator.data.model.ClearMappingBody): com.example.robotoperator.data.model.MappingCommandResponse
 
+    @POST("robots/{robot_id}/mapping/sync")
+    suspend fun syncMappingDestinations(@Path("robot_id") robotId: String, @Body body: com.example.robotoperator.data.model.ClearMappingBody): com.example.robotoperator.data.model.SyncMappingResponse
+
     @GET("robots/{robot_id}/mapping/status")
     suspend fun getMappingStatus(@Path("robot_id") robotId: String): com.example.robotoperator.data.model.MappingStatusResponse
 
