@@ -99,9 +99,11 @@ fun MainScaffold(
         }
     }
 
-    LaunchedEffect(wsClient, isAdmin) {
+    LaunchedEffect(wsClient, isAdmin, currentUser?.id) {
         if (!isAdmin) {
-            wsClient.stop()
+            // Regular users get live delivery tracking: the backend ticket route is open to any signed-in
+            // user and the socket only carries delivery.status for THEIR deliveries (no fleet telemetry).
+            if (currentUser != null) wsClient.start() else wsClient.stop()
             return@LaunchedEffect
         }
         var dashboardStatusAllowed = true

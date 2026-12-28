@@ -33,8 +33,10 @@ fun canAccessRobotDashboard(role: String?): Boolean = isAdministratorRole(role)
 fun isDeliveryActionVisible(role: String?, action: DeliveryAction): Boolean {
     if (role.isNullOrBlank()) return false
     return when (action) {
-        DeliveryAction.DISPATCH, DeliveryAction.CANCEL -> isAdministratorRole(role)
-        DeliveryAction.CONFIRM_PICKUP, DeliveryAction.CONFIRM_LOADING -> true // Backend additionally enforces requester ownership.
+        // Every signed-in role may start/cancel deliveries it can see; the backend enforces requester/recipient
+        // ownership (admins see all). Manual drive, E-STOP and fleet admin stay administrator-only elsewhere.
+        DeliveryAction.DISPATCH, DeliveryAction.CANCEL,
+        DeliveryAction.CONFIRM_PICKUP, DeliveryAction.CONFIRM_LOADING -> true
     }
 }
 

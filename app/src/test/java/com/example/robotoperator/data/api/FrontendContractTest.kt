@@ -91,8 +91,9 @@ class FrontendContractTest {
 
     @Test
     fun hidesAdministratorOnlyDeliveryActionsFromStandardUsers() {
-        assertFalse(isDeliveryActionVisible("USER", DeliveryAction.DISPATCH))
-        assertFalse(isDeliveryActionVisible("USER", DeliveryAction.CANCEL))
+        // regular users book, start, track and cancel their OWN deliveries (backend enforces ownership)
+        assertTrue(isDeliveryActionVisible("USER", DeliveryAction.DISPATCH))
+        assertTrue(isDeliveryActionVisible("USER", DeliveryAction.CANCEL))
         assertTrue(isDeliveryActionVisible("USER", DeliveryAction.CONFIRM_PICKUP))
         assertTrue(isDeliveryActionVisible("ADMIN", DeliveryAction.DISPATCH))
         assertTrue(isDeliveryActionVisible("ADMIN", DeliveryAction.CANCEL))
