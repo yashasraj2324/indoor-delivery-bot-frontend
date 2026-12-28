@@ -149,7 +149,8 @@ data class ModeResponse(
 /** Manual drive, forwarded by the backend to the rover. */
 @JsonClass(generateAdapter = true)
 data class DriveRequest(
-    val direction: String // F forward, B backward, L left, R right, S stop
+    val direction: String, // F forward, B backward, L left, R right, S stop
+    val speed: Double? = null // m/s, ROS 2 rovers (0.05-0.30); ignored for stop
 )
 
 @JsonClass(generateAdapter = true)

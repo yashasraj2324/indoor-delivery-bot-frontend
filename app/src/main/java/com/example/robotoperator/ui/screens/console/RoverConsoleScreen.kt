@@ -25,20 +25,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.OpenInFull
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -57,18 +53,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.robotoperator.data.api.ApiClient
 import com.example.robotoperator.data.api.ApiErrorParser
-import com.example.robotoperator.data.model.DriveRequest
-import com.example.robotoperator.data.model.RobotConnectionRequest
-import com.example.robotoperator.data.model.SpeedRequest
-import com.example.robotoperator.data.prefs.ServerSettingsStore
-import com.example.robotoperator.data.robot.RoverLinkState
-import com.example.robotoperator.data.robot.RoverPanelsController
 import com.example.robotoperator.data.robot.RoverScene
-import com.example.robotoperator.data.robot.RoverTwinController
 import com.example.robotoperator.state.RobotStateHolder
 import com.example.robotoperator.ui.components.RoverTwin
 import com.example.robotoperator.ui.components.StatusBadge
@@ -80,16 +68,22 @@ import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.StatusRed
 import com.example.ui.theme.SurfaceCanvas
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.ui.input.pointer.pointerInput
+import com.example.robotoperator.data.robot.ManualDrive
+import com.example.robotoperator.data.prefs.ServerSettingsStore
 
 /**
  * The rover console: the live 3D twin, the link to the rover and the manual
  * drive pad.
  *
- * The scene is fed by the rover's own report, read straight from the phone.
- * Manual drive and emergency stop go through the backend, so they are written
- * to the audit log. The route controls, receiver code, camera and event log
- * below talk to the rover directly (see [RoverControlPanels]).
+ * Everything goes through the backend (the ROS 2 rover's single control path), so it is audited: live
+ * pose and 3D twin, hold-to-drive manual control with E-STOP, and Admin Mode 1 route recording.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -106,44 +100,46 @@ fun RoverConsoleScreen(
     val roverTelemetry by stateHolder.roverTelemetry.collectAsState()
     val currentPose by stateHolder.currentPose.collectAsState()
 
-    var roverIp by remember { mutableStateOf(settingsStore.roverIp) }
-    var roverPort by remember { mutableStateOf(settingsStore.roverPort.toString()) }
     var linkMessage by remember { mutableStateOf<String?>(null) }
     var linkError by remember { mutableStateOf<String?>(null) }
-    var speed by remember { mutableStateOf(170f) }
-    var busy by remember { mutableStateOf(false) }
-
-    val twinController = remember(settingsStore) { RoverTwinController(settingsStore, scope) }
-    val twinState by twinController.state.collectAsState()
-    LaunchedEffect(Unit) { twinController.start() }
-    DisposableEffect(Unit) { onDispose { twinController.stop() } }
-
-    val panelsController = remember(settingsStore) { RoverPanelsController(settingsStore, scope) }
-    val panelsState by panelsController.state.collectAsState()
-    LaunchedEffect(Unit) { panelsController.start() }
-    DisposableEffect(Unit) { onDispose { panelsController.stop() } }
-
-    LaunchedEffect(robotStatus, roverTelemetry, currentPose) {
-        twinController.updateRelay(RoverScene.fromRelay(roverTelemetry, currentPose, robotStatus))
+    var speed by remember { mutableStateOf(ManualDrive.DEFAULT_SPEED_MPS.toFloat()) }
+    var estopBusy by remember { mutableStateOf(false) }
+    var holdJob by remember { mutableStateOf<Job?>(null) }
+    val scene = remember(robotStatus, roverTelemetry, currentPose) {
+        RoverScene.fromRelay(roverTelemetry, currentPose, robotStatus)
     }
 
-    fun drive(direction: String) {
-        if (busy) return
-        busy = true
-        scope.launch {
-            try {
-                apiClient.getService().driveRover(DriveRequest(direction = direction))
-                linkMessage = "Drive $direction sent to the rover"
-                linkError = null
-            } catch (e: CancellationException) {
-                throw e
-            } catch (t: Exception) {
-                linkError = ApiErrorParser.parse(t).message
-            } finally {
-                busy = false
+    /** One drive command to the backend. Returns false when it was refused, so a held key stops repeating. */
+    suspend fun sendDrive(direction: String): Boolean = try {
+        apiClient.getService().driveRover(ManualDrive.request(direction, speed.toDouble()))
+        linkError = null
+        linkMessage = if (direction == "S") "Stopped" else null
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (t: Exception) {
+        linkError = ApiErrorParser.parse(t).message
+        false
+    }
+
+    /** Hold-to-drive: repeat every [ManualDrive.REPEAT_MS] while pressed; the rover stops by itself if they stop. */
+    fun startHold(direction: String) {
+        holdJob?.cancel()
+        holdJob = scope.launch {
+            while (isActive) {
+                if (!sendDrive(direction)) break
+                delay(ManualDrive.REPEAT_MS)
             }
         }
     }
+
+    fun stopHold() {
+        holdJob?.cancel()
+        holdJob = null
+        scope.launch { sendDrive("S") }
+    }
+    DisposableEffect(Unit) { onDispose { holdJob?.cancel() } }
+    val hold: (String) -> Unit = { d -> if (d == "S") stopHold() else startHold(d) }
 
     Scaffold(
         containerColor = SurfaceCanvas,
@@ -159,13 +155,7 @@ fun RoverConsoleScreen(
                             style = SmartMateType.labelMono,
                             color = TextPrimary
                         )
-                        StatusBadge(
-                            status = when (twinState.link) {
-                                RoverLinkState.DIRECT -> "DIRECT"
-                                RoverLinkState.VIA_BACKEND -> "VIA BACKEND"
-                                RoverLinkState.UNREACHABLE -> "UNREACHABLE"
-                            }
-                        )
+                        StatusBadge(status = robotStatus.status.ifBlank { "UNKNOWN" })
                     }
                 },
                 navigationIcon = {
@@ -179,12 +169,6 @@ fun RoverConsoleScreen(
                         modifier = Modifier.testTag("rover_console_fullscreen")
                     ) {
                         Icon(Icons.Default.OpenInFull, contentDescription = "Open full-screen twin")
-                    }
-                    IconButton(
-                        onClick = { twinController.start() },
-                        modifier = Modifier.testTag("rover_console_reload")
-                    ) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Reconnect to the rover")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = PureWhite)
@@ -218,7 +202,7 @@ fun RoverConsoleScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "${robotStatus.name.ifBlank { "SMART-MATE-01" }} · 3D TWIN",
+                            text = "${robotStatus.name.ifBlank { "ROVER-01" }} · 3D TWIN",
                             style = SmartMateType.labelMono,
                             color = TextSecondary,
                             maxLines = 1
@@ -239,7 +223,7 @@ fun RoverConsoleScreen(
                             color = TextSecondary
                         )
                         Text(
-                            text = "SIDE ${(twinState.scene ?: RoverScene()).sideCm.toInt()} cm",
+                            text = "SIDE ${scene.sideCm.toInt()} cm",
                             style = SmartMateType.monoSm,
                             color = TextSecondary
                         )
@@ -253,7 +237,7 @@ fun RoverConsoleScreen(
                         .background(SurfaceCanvas)
                 ) {
                     RoverTwin(
-                        scene = twinState.scene ?: RoverScene(),
+                        scene = scene,
                         modifier = Modifier.fillMaxSize()
                     )
                     Column(
@@ -262,131 +246,10 @@ fun RoverConsoleScreen(
                             .padding(Spacing.sm),
                         horizontalAlignment = Alignment.End
                     ) {
-                        StatusBadge(
-                            status = when (twinState.link) {
-                                RoverLinkState.DIRECT -> "DIRECT"
-                                RoverLinkState.VIA_BACKEND -> "VIA BACKEND"
-                                RoverLinkState.UNREACHABLE -> "UNREACHABLE"
-                            }
-                        )
-                        Spacer(modifier = Modifier.height(Spacing.xs))
-                        StatusBadge(status = "ONLINE")
+                        StatusBadge(status = robotStatus.status.ifBlank { "UNKNOWN" })
                     }
                 }
 
-                // The design warns as soon as the phone loses the rover's own
-                // network, so nobody reads a stale twin as live.
-                if (twinState.link != RoverLinkState.DIRECT) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(Spacing.sm),
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                        verticalAlignment = Alignment.Top
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.WifiOff,
-                            contentDescription = null,
-                            tint = StatusAmber,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = "DIRECT LINK UNAVAILABLE — using backend telemetry.",
-                            style = SmartMateType.bodySm,
-                            color = StatusAmber,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-            }
-
-            // The link to the rover.
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(Radius.md))
-                    .background(PureWhite)
-                    .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
-                    .padding(Spacing.lg),
-                verticalArrangement = Arrangement.spacedBy(Spacing.sm)
-            ) {
-                Text(
-                    text = "ROVER LINK",
-                    style = SmartMateType.labelMono,
-                    color = TextSecondary
-                )
-                Text(
-                    text = "Direct 3D twin reads SMART-MATE Wi-Fi (192.168.4.1); USB adb reverse routes backend traffic via 127.0.0.1:8021.",
-                    style = SmartMateType.bodySm,
-                    color = TextSecondary
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    OutlinedTextField(
-                        value = roverIp,
-                        onValueChange = { roverIp = it.trim() },
-                        label = { Text("Rover IP") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                        enabled = !busy,
-                        modifier = Modifier.weight(1f).testTag("rover_ip_field")
-                    )
-                    OutlinedTextField(
-                        value = roverPort,
-                        onValueChange = { roverPort = it.filter(Char::isDigit).take(5) },
-                        label = { Text("Port") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        enabled = !busy,
-                        modifier = Modifier.width(96.dp).testTag("rover_port_field")
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    Button(
-                        onClick = {
-                            val port = roverPort.toIntOrNull() ?: 80
-                            settingsStore.roverIp = roverIp
-                            settingsStore.roverPort = port
-                            linkMessage = "Rover address saved. Reconnecting…"
-                            linkError = null
-                        },
-                        enabled = !busy,
-                        shape = RoundedCornerShape(Radius.md),
-                        colors = ButtonDefaults.buttonColors(containerColor = ActionBlue),
-                        modifier = Modifier.weight(1f).testTag("rover_link_save")
-                    ) { Text("Use this address", style = SmartMateType.labelMd) }
-                    OutlinedButton(
-                        onClick = {
-                            busy = true
-                            scope.launch {
-                                try {
-                                    val port = roverPort.toIntOrNull() ?: 80
-                                    apiClient.getService().connectRobotBridge(
-                                        RobotConnectionRequest(robot_ip = roverIp, port = port)
-                                    )
-                                    settingsStore.roverIp = roverIp
-                                    settingsStore.roverPort = port
-                                    linkMessage = "The backend now talks to $roverIp:$port"
-                                    linkError = null
-                                } catch (e: CancellationException) {
-                                    throw e
-                                } catch (t: Exception) {
-                                    linkError = ApiErrorParser.parse(t).message
-                                } finally {
-                                    busy = false
-                                }
-                            }
-                        },
-                        enabled = !busy,
-                        shape = RoundedCornerShape(Radius.md),
-                        modifier = Modifier.weight(1f).testTag("rover_link_backend")
-                    ) { Text("Point backend here", style = SmartMateType.labelMd) }
-                }
-                linkMessage?.let {
-                    Text(it, style = SmartMateType.monoSm, color = StatusGreen)
-                }
-                linkError?.let {
-                    Text(it, style = SmartMateType.monoSm, color = StatusRed)
-                }
             }
 
             // Manual drive. The backend forwards it to the rover and logs it.
@@ -414,23 +277,23 @@ fun RoverConsoleScreen(
                         horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
                     ) {
                         Spacer(modifier = Modifier.weight(1f))
-                        DriveKey("FWD", "▲", { drive("F") }, "drive_forward", busy, modifier = Modifier.weight(1f))
+                        DriveKey("FWD", "▲", "F", "drive_forward", onHoldStart = hold, onHoldEnd = ::stopHold, modifier = Modifier.weight(1f))
                         Spacer(modifier = Modifier.weight(1f))
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
                     ) {
-                        DriveKey("LEFT", "◀", { drive("L") }, "drive_left", busy, modifier = Modifier.weight(1f))
-                        DriveKey("STOP", "■", { drive("S") }, "drive_stop", busy, isStop = true, modifier = Modifier.weight(1f))
-                        DriveKey("RIGHT", "▶", { drive("R") }, "drive_right", busy, modifier = Modifier.weight(1f))
+                        DriveKey("LEFT", "◀", "L", "drive_left", onHoldStart = hold, onHoldEnd = ::stopHold, modifier = Modifier.weight(1f))
+                        DriveKey("STOP", "■", "S", "drive_stop", onHoldStart = hold, onHoldEnd = ::stopHold, isStop = true, modifier = Modifier.weight(1f))
+                        DriveKey("RIGHT", "▶", "R", "drive_right", onHoldStart = hold, onHoldEnd = ::stopHold, modifier = Modifier.weight(1f))
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
                     ) {
                         Spacer(modifier = Modifier.weight(1f))
-                        DriveKey("BACK", "▼", { drive("B") }, "drive_back", busy, modifier = Modifier.weight(1f))
+                        DriveKey("BACK", "▼", "B", "drive_back", onHoldStart = hold, onHoldEnd = ::stopHold, modifier = Modifier.weight(1f))
                         Spacer(modifier = Modifier.weight(1f))
                     }
                 }
@@ -441,12 +304,12 @@ fun RoverConsoleScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Motor PWM",
+                        text = "Speed",
                         style = SmartMateType.labelMd,
                         color = TextSecondary
                     )
                     Text(
-                        text = "${speed.toInt()} / 255",
+                        text = "%.2f m/s".format(speed),
                         style = SmartMateType.monoSm,
                         color = TextPrimary
                     )
@@ -454,38 +317,30 @@ fun RoverConsoleScreen(
                 Slider(
                     value = speed,
                     onValueChange = { speed = it },
-                    onValueChangeFinished = {
-                        scope.launch {
-                            try {
-                                apiClient.getService().setRoverSpeed(SpeedRequest(value = speed.toInt()))
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (t: Exception) {
-                                linkError = ApiErrorParser.parse(t).message
-                            }
-                        }
-                    },
-                    valueRange = 100f..255f,
+                    valueRange = ManualDrive.MIN_SPEED_MPS.toFloat()..ManualDrive.MAX_SPEED_MPS.toFloat(),
                     modifier = Modifier.fillMaxWidth().testTag("drive_speed")
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("100", style = SmartMateType.monoSm, color = TextTertiary)
-                    Text("255", style = SmartMateType.monoSm, color = TextTertiary)
+                    Text("%.2f".format(ManualDrive.MIN_SPEED_MPS), style = SmartMateType.monoSm, color = TextTertiary)
+                    Text("%.2f".format(ManualDrive.MAX_SPEED_MPS), style = SmartMateType.monoSm, color = TextTertiary)
                 }
                 Text(
-                    text = "Every command goes through the backend and is written to the audit log.",
+                    text = "Hold a key to drive; the rover stops when you let go or if the connection drops. Needs Mode 1 recording (manual mode).",
                     style = SmartMateType.bodySm,
                     color = TextSecondary
                 )
+                linkMessage?.let { Text(it, style = SmartMateType.monoSm, color = StatusGreen, modifier = Modifier.testTag("drive_message")) }
+                linkError?.let { Text(it, style = SmartMateType.monoSm, color = StatusRed, modifier = Modifier.testTag("drive_error")) }
             }
 
             // Emergency stop.
             Button(
                 onClick = {
-                    busy = true
+                    estopBusy = true
+                    holdJob?.cancel()
                     scope.launch {
                         try {
                             apiClient.getService().emergencyStop()
@@ -496,11 +351,11 @@ fun RoverConsoleScreen(
                         } catch (t: Exception) {
                             linkError = ApiErrorParser.parse(t).message
                         } finally {
-                            busy = false
+                            estopBusy = false
                         }
                     }
                 },
-                enabled = !busy,
+                enabled = !estopBusy,
                 shape = RoundedCornerShape(Radius.md),
                 colors = ButtonDefaults.buttonColors(containerColor = StatusRed),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("console_estop")
@@ -519,61 +374,41 @@ fun RoverConsoleScreen(
             // Admin Mode 1 route recording through the backend (ROS 2 rover). Never composed for regular users.
             if (showMapping) MappingPanel(apiClient)
 
-            // Routes, receiver code, camera and event log - straight from the rover.
-            RoverControlPanels(
-                state = panelsState,
-                controller = panelsController,
-                settingsStore = settingsStore,
-                apiClient = apiClient,
-                // Turn the markers passed during the recording into stops in the backend straight away.
-                onRouteSaved = {
-                    scope.launch {
-                        try {
-                            val service = apiClient.getService()
-                            service.getMyRobots().firstOrNull()?.let { service.syncRobotRoutes(it.id) }
-                        } catch (e: kotlinx.coroutines.CancellationException) {
-                            throw e
-                        } catch (_: Exception) {
-                            // Not fatal: "Sync routes" in Destinations does the same later.
-                        }
-                    }
-                }
-            )
         }
     }
 }
 
-/** One key of the manual-drive diamond: a wide target with its name under it. */
+/** One key of the manual-drive diamond. Moving keys repeat while held; STOP acts on tap. */
 @Composable
-private fun DriveKey(
+private fun RowScope.DriveKey(
     label: String,
     glyph: String,
-    onClick: () -> Unit,
+    direction: String,
     tag: String,
-    busy: Boolean,
+    onHoldStart: (String) -> Unit,
+    onHoldEnd: () -> Unit,
     isStop: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    OutlinedButton(
-        onClick = onClick,
-        enabled = !busy,
-        shape = RoundedCornerShape(Radius.xs),
-        contentPadding = PaddingValues(vertical = Spacing.sm),
+    Box(
+        contentAlignment = Alignment.Center,
         modifier = modifier
             .heightIn(min = 64.dp)
+            .clip(RoundedCornerShape(Radius.xs))
+            .border(1.dp, BorderHairline, RoundedCornerShape(Radius.xs))
+            .pointerInput(direction) {
+                detectTapGestures(onPress = {
+                    if (isStop) { onHoldStart(direction); return@detectTapGestures }
+                    onHoldStart(direction)
+                    tryAwaitRelease()               // finger up, cancelled or moved away: always stop
+                    onHoldEnd()
+                })
+            }
             .testTag(tag)
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = glyph,
-                style = SmartMateType.titleMd,
-                color = if (isStop) StatusRed else TextPrimary
-            )
-            Text(
-                text = label,
-                style = SmartMateType.labelMono,
-                color = if (isStop) StatusRed else TextSecondary
-            )
+            Text(text = glyph, style = SmartMateType.titleMd, color = if (isStop) StatusRed else TextPrimary)
+            Text(text = label, style = SmartMateType.labelMono, color = if (isStop) StatusRed else TextSecondary)
         }
     }
 }
