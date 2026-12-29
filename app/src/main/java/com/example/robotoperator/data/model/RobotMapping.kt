@@ -10,6 +10,22 @@ data class StartMappingBody(val map_name: String? = null, val clear: Boolean = f
 data class RecordMappingBody(val name: String, val kind: String = "destination", val map_name: String? = null)
 
 @JsonClass(generateAdapter = true)
+data class SelectMapBody(val map_name: String)
+
+/** One saved map on the rover: recorded route points, saved destinations, and how many are bookable. */
+@JsonClass(generateAdapter = true)
+data class MapInfo(
+    val name: String = "",
+    val nodes: Int = 0,
+    val destinations: Int = 0,
+    val booked: Int = 0,
+    val active: Boolean = false
+)
+
+@JsonClass(generateAdapter = true)
+data class MapsResponse(val connected: Boolean = false, val active: String? = null, val maps: List<MapInfo> = emptyList())
+
+@JsonClass(generateAdapter = true)
 data class StopMappingBody(val activate_navigation: Boolean = false, val map_name: String? = null)
 
 @JsonClass(generateAdapter = true)
@@ -92,10 +108,28 @@ object MappingRules {
 
     fun cleanName(raw: String): String? = raw.trim().takeIf { it.isNotEmpty() && it.length <= 64 && it.none { c -> c.isISOControl() } }
 
-    fun recordBody(name: String, asDock: Boolean): RecordMappingBody? {
+    fun recordBody(name: String, asDock: Boolean, mapName: String? = null): RecordMappingBody? {
         val clean = if (asDock) (cleanName(name) ?: "Dock") else cleanName(name)
-        return clean?.let { RecordMappingBody(name = it, kind = if (asDock) "dock" else "destination") }
+        return clean?.let { RecordMappingBody(name = it, kind = if (asDock) "dock" else "destination", map_name = mapName) }
     }
+
+    private val MAP_NAME = Regex("^[A-Za-z0-9_-]{1,40}$")
+
+    /** "Second Floor" -> "Second_Floor": spaces become underscores; anything else unusual is refused (null). */
+    fun cleanMapName(raw: String): String? = raw.trim().replace(Regex("\\s+"), "_").takeIf { MAP_NAME.matches(it) }
+
+    /** Why a new map name cannot be used, or null when it can. */
+    fun newMapError(raw: String, existing: List<MapInfo>): String? {
+        if (raw.isBlank()) return "Enter a name for the new map."
+        val clean = cleanMapName(raw) ?: return "Use letters, numbers, - and _ only (max 40)."
+        return if (existing.any { it.name.equals(clean, ignoreCase = true) }) "A map called $clean already exists." else null
+    }
+
+    /** The map the panel's buttons act on: the one being created or picked, else the rover's active one. */
+    fun workingMap(chosen: String?, status: MappingStatusResponse?, maps: MapsResponse?): String =
+        chosen ?: status?.map_name ?: status?.mapping?.map_name ?: maps?.active ?: DEFAULT_MAP
+
+    fun mapLine(m: MapInfo) = "${m.name} · ${m.nodes} points · ${m.destinations} rooms" + if (m.active) " · ACTIVE" else ""
 
     fun isRecording(live: MappingLive?): Boolean = live?.mode?.contains("mode1", ignoreCase = true) == true &&
         live.mode.contains("running", ignoreCase = true)

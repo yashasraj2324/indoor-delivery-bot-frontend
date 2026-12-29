@@ -41,6 +41,8 @@ import com.example.robotoperator.data.api.ApiClient
 import com.example.robotoperator.data.api.ApiErrorParser
 import com.example.robotoperator.data.model.ClearMappingBody
 import com.example.robotoperator.data.model.MappingCommandResponse
+import com.example.robotoperator.data.model.MapsResponse
+import com.example.robotoperator.data.model.SelectMapBody
 import com.example.robotoperator.data.model.MappingRules
 import com.example.robotoperator.data.robot.RouteMapState
 import com.example.robotoperator.ui.components.RouteMapController
@@ -70,6 +72,16 @@ fun MappingPanel(apiClient: ApiClient, map: RouteMapController, onDestinationsCh
     var clearFirst by remember { mutableStateOf(false) }
     var activateNav by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
+    var maps by remember { mutableStateOf<MapsResponse?>(null) }
+    var chosenMap by remember { mutableStateOf<String?>(null) }      // a map being created or picked; null = follow the rover
+    var newMapName by remember { mutableStateOf("") }
+    var pendingSelect by remember { mutableStateOf<String?>(null) }
+    val workingMap = MappingRules.workingMap(chosenMap, status, maps)
+    suspend fun loadMaps() {
+        val id = robotId ?: return
+        try { maps = apiClient.getService().getMaps(id) } catch (e: CancellationException) { throw e } catch (_: Exception) { }
+    }
+    LaunchedEffect(robotId) { while (isActive) { loadMaps(); delay(5000) } }
 
     fun call(action: String, block: suspend (String) -> MappingCommandResponse) {
         val id = robotId ?: return
@@ -82,6 +94,7 @@ fun MappingPanel(apiClient: ApiClient, map: RouteMapController, onDestinationsCh
                 isError = false
                 if (action.startsWith("Record")) map.recordedNow(r.destination)
                 map.refresh()
+                loadMaps()
                 onDestinationsChanged()
             } catch (e: CancellationException) { throw e
             } catch (t: Exception) {
@@ -98,9 +111,22 @@ fun MappingPanel(apiClient: ApiClient, map: RouteMapController, onDestinationsCh
             text = { Text("This deletes the recorded route on the rover and removes its saved destinations from the booking list.") },
             confirmButton = { TextButton(onClick = {
                 confirmClear = false
-                call("Clear map") { apiClient.getService().clearMapping(it, ClearMappingBody()).also { map.clearNow() } }
+                call("Clear map") { apiClient.getService().clearMapping(it, ClearMappingBody(map_name = workingMap)).also { map.clearNow() } }
             }) { Text("Clear map", color = StatusRed) } },
             dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Back") } }
+        )
+    }
+
+    pendingSelect?.let { name ->
+        AlertDialog(
+            onDismissRequest = { pendingSelect = null },
+            title = { Text("Use map $name?") },
+            text = { Text("Deliveries will run on this map and its rooms become the booking list. The rover restarts delivery mode on it. Not possible while a delivery is running.") },
+            confirmButton = { TextButton(onClick = {
+                pendingSelect = null
+                call("Use map $name") { apiClient.getService().selectMap(it, SelectMapBody(name)).also { chosenMap = null } }
+            }) { Text("Use map") } },
+            dismissButton = { TextButton(onClick = { pendingSelect = null }) { Text("Back") } }
         )
     }
 
@@ -114,6 +140,37 @@ fun MappingPanel(apiClient: ApiClient, map: RouteMapController, onDestinationsCh
             Text("No ROS 2 rover is assigned to this account.", style = SmartMateType.bodySm, color = TextSecondary)
             return@Column
         }
+        // ---- several maps: pick the one deliveries run on, or create a new one to record
+        Text("MAPS", style = SmartMateType.labelMono, color = TextSecondary)
+        val saved = maps?.maps.orEmpty()
+        if (saved.isEmpty()) Text("No saved maps yet. Create one below.", style = SmartMateType.bodySm, color = TextSecondary)
+        saved.forEach { m ->
+            Row(Modifier.fillMaxWidth().testTag("map_row_${m.name}"), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                Text(MappingRules.mapLine(m), style = SmartMateType.bodySm,
+                    color = if (m.name == workingMap) TextPrimary else TextSecondary, modifier = Modifier.weight(1f))
+                if (!m.active) OutlinedButton(
+                    onClick = { pendingSelect = m.name }, enabled = !busy && status?.connected == true,
+                    shape = RoundedCornerShape(Radius.sm), modifier = Modifier.testTag("map_use_${m.name}")
+                ) { Text("Use") }
+            }
+        }
+        Text("Working on: $workingMap", style = SmartMateType.monoSm, color = TextSecondary, modifier = Modifier.testTag("working_map"))
+        OutlinedTextField(
+            value = newMapName, onValueChange = { newMapName = it.take(40) }, singleLine = true,
+            label = { Text("New map name") }, modifier = Modifier.fillMaxWidth().testTag("new_map_name")
+        )
+        val newMapError = if (newMapName.isBlank()) null else MappingRules.newMapError(newMapName, saved)
+        newMapError?.let { Text(it, style = SmartMateType.bodySm, color = StatusRed) }
+        OutlinedButton(
+            onClick = {
+                val clean = MappingRules.cleanMapName(newMapName) ?: return@OutlinedButton
+                chosenMap = clean; newMapName = ""
+                call("Start Mode 1 on $clean") { apiClient.getService().startMapping(it, StartMappingBody(map_name = clean)) .also { map.clearNow() } }
+            },
+            enabled = status?.connected == true && !busy && newMapName.isNotBlank() && newMapError == null,
+            shape = RoundedCornerShape(Radius.sm), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("map_create")
+        ) { Text("Create map & start recording", style = SmartMateType.labelLg) }
         val live = status?.mapping
         val recording = MappingRules.isRecording(live)
         Text(
@@ -132,7 +189,7 @@ fun MappingPanel(apiClient: ApiClient, map: RouteMapController, onDestinationsCh
             Text("Clear the old map first", style = SmartMateType.bodySm)
         }
         Button(
-            onClick = { call("Start Mode 1") { apiClient.getService().startMapping(it, StartMappingBody(clear = clearFirst)).also { if (clearFirst) map.clearNow() } } },
+            onClick = { call("Start Mode 1") { apiClient.getService().startMapping(it, StartMappingBody(map_name = workingMap, clear = clearFirst)).also { if (clearFirst) map.clearNow() } } },
             enabled = ready, shape = RoundedCornerShape(Radius.sm),
             colors = ButtonDefaults.buttonColors(containerColor = ActionBlue),
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("mapping_start")
@@ -141,7 +198,7 @@ fun MappingPanel(apiClient: ApiClient, map: RouteMapController, onDestinationsCh
             style = SmartMateType.bodySm, color = TextSecondary)
         OutlinedButton(
             onClick = { call("Record dock") { id ->
-                val body = MappingRules.recordBody(destName, asDock = true)!!
+                val body = MappingRules.recordBody(destName, asDock = true, mapName = workingMap)!!
                 apiClient.getService().recordMapping(id, body)
             } },
             enabled = ready && recording, shape = RoundedCornerShape(Radius.sm),
@@ -152,7 +209,7 @@ fun MappingPanel(apiClient: ApiClient, map: RouteMapController, onDestinationsCh
             label = { Text("Destination name") }, modifier = Modifier.fillMaxWidth().testTag("mapping_dest_name")
         )
         OutlinedButton(
-            onClick = { MappingRules.recordBody(destName, asDock = false)?.let { body ->
+            onClick = { MappingRules.recordBody(destName, asDock = false, mapName = workingMap)?.let { body ->
                 call("Record destination") { id -> apiClient.getService().recordMapping(id, body).also { destName = "" } }
             } },
             enabled = ready && recording && MappingRules.cleanName(destName) != null, shape = RoundedCornerShape(Radius.sm),
@@ -163,19 +220,19 @@ fun MappingPanel(apiClient: ApiClient, map: RouteMapController, onDestinationsCh
             Text("Ready delivery mode (Mode 2) after saving", style = SmartMateType.bodySm)
         }
         Button(
-            onClick = { call("Save / stop Mode 1") { apiClient.getService().stopMapping(it, StopMappingBody(activate_navigation = activateNav)) } },
+            onClick = { call("Save / stop Mode 1") { apiClient.getService().stopMapping(it, StopMappingBody(activate_navigation = activateNav, map_name = workingMap)) } },
             enabled = ready, shape = RoundedCornerShape(Radius.sm),
             colors = ButtonDefaults.buttonColors(containerColor = StatusGreen),
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("mapping_stop")
         ) { Text("Save / Stop Mode 1", style = SmartMateType.labelLg) }
         OutlinedButton(
-            onClick = { call("Reset pose to dock") { apiClient.getService().resetMappingPose(it, ClearMappingBody()) } },
+            onClick = { call("Reset pose to dock") { apiClient.getService().resetMappingPose(it, ClearMappingBody(map_name = workingMap)) } },
             enabled = ready, shape = RoundedCornerShape(Radius.sm),
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("mapping_reset_pose")
         ) { Text("Reset pose to dock (rover must be on the dock)", style = SmartMateType.labelLg) }
         OutlinedButton(
             onClick = { call("Sync destinations") { id ->
-                val r = apiClient.getService().syncMappingDestinations(id, ClearMappingBody())
+                val r = apiClient.getService().syncMappingDestinations(id, ClearMappingBody(map_name = workingMap))
                 MappingCommandResponse(status = r.status, detail = "booking list now matches the rover map", destinations = r.destinations)
             } },
             enabled = ready, shape = RoundedCornerShape(Radius.sm),

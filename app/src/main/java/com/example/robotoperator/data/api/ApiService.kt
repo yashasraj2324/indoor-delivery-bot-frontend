@@ -166,6 +166,13 @@ interface ApiService {
     @POST("robots/{robot_id}/mapping/sync")
     suspend fun syncMappingDestinations(@Path("robot_id") robotId: String, @Body body: com.example.robotoperator.data.model.ClearMappingBody): com.example.robotoperator.data.model.SyncMappingResponse
 
+    // Several maps per rover: the saved maps, and switching the one deliveries run on (Mode 2 restarts on it).
+    @GET("robots/{robot_id}/mapping/maps")
+    suspend fun getMaps(@Path("robot_id") robotId: String): com.example.robotoperator.data.model.MapsResponse
+
+    @POST("robots/{robot_id}/mapping/maps/select")
+    suspend fun selectMap(@Path("robot_id") robotId: String, @Body body: com.example.robotoperator.data.model.SelectMapBody): com.example.robotoperator.data.model.MappingCommandResponse
+
     @GET("robots/{robot_id}/mapping/status")
     suspend fun getMappingStatus(@Path("robot_id") robotId: String): com.example.robotoperator.data.model.MappingStatusResponse
 
