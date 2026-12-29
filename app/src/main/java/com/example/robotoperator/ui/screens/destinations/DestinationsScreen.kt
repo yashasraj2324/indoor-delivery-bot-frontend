@@ -34,7 +34,9 @@ import androidx.compose.ui.unit.dp
 import com.example.robotoperator.data.api.ApiClient
 import com.example.robotoperator.data.api.ApiErrorParser
 import com.example.robotoperator.data.model.CreateDestinationRequest
+import com.example.robotoperator.data.model.BookingMapInfo
 import com.example.robotoperator.data.model.Destination
+import com.example.robotoperator.data.model.DestinationLayout
 import com.example.robotoperator.data.model.RouteMap
 import com.example.robotoperator.data.model.UpdateDestinationRequest
 import com.example.robotoperator.data.robot.StopRules
@@ -74,6 +76,7 @@ fun DestinationsScreen(
     var syncingRoutes by remember { mutableStateOf(false) }
     var syncMessage by remember { mutableStateOf<String?>(null) }
     var routeMaps by remember { mutableStateOf<List<RouteMap>>(emptyList()) }
+    var bookingMaps by remember { mutableStateOf<List<BookingMapInfo>>(emptyList()) }
     // The design's slot list is the whole screen; the floor plan is not shown.
     var showAddStop by rememberSaveable { mutableStateOf(false) }
     var markerStop by remember { mutableStateOf<Destination?>(null) }
@@ -89,6 +92,7 @@ fun DestinationsScreen(
             actionError = null
             try {
                 destinations = apiClient.getService().getDestinations()
+                bookingMaps = try { apiClient.getService().getBookingMaps() } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyList() }
                 // The floor plan is optional: destinations still list if route maps cannot be read.
                 routeMaps = try {
                     apiClient.getService().getRouteMaps()
@@ -299,35 +303,37 @@ fun DestinationsScreen(
                         modifier = Modifier.fillMaxSize(),
                         verticalArrangement = Arrangement.spacedBy(Spacing.sm)
                     ) {
+                        if (DestinationLayout.showSlots(filteredDestinations)) {
                         // The design lists the five route slots in order. A slot
-                        // with no route yet shows as unassigned.
-                        (0 until 5).forEach { slot ->
-                            val members = filteredDestinations.filter { it.route_slot == slot }
-                            item(key = "slot_$slot") {
-                                SlotRow(
-                                    slot = slot,
-                                    members = members,
-                                    onPrintMarker = { dest -> markerStop = dest },
-                                    onDelete = { dest ->
-                                        deleteError = null
-                                        pendingDelete = dest
-                                    },
-                                    onAssign = {
-                                        addName = ""
-                                        formError = null
-                                        addRouteSlot = slot.toString()
-                                        showAddDialog = true
-                                    },
-                                    onRename = { dest ->
-                                        renameText = dest.name
-                                        renameError = null
-                                        renameTarget = dest
-                                    }
-                                )
+                            // with no route yet shows as unassigned.
+                            (0 until 5).forEach { slot ->
+                                val members = filteredDestinations.filter { it.route_slot == slot }
+                                item(key = "slot_$slot") {
+                                    SlotRow(
+                                        slot = slot,
+                                        members = members,
+                                        onPrintMarker = { dest -> markerStop = dest },
+                                        onDelete = { dest ->
+                                            deleteError = null
+                                            pendingDelete = dest
+                                        },
+                                        onAssign = {
+                                            addName = ""
+                                            formError = null
+                                            addRouteSlot = slot.toString()
+                                            showAddDialog = true
+                                        },
+                                        onRename = { dest ->
+                                            renameText = dest.name
+                                            renameError = null
+                                            renameTarget = dest
+                                        }
+                                    )
+                                }
                             }
                         }
                         // The design's empty-state note.
-                        if (filteredDestinations.none { it.route_slot != null }) {
+                        if (DestinationLayout.showSlots(filteredDestinations) && filteredDestinations.none { it.route_slot != null }) {
                             item(key = "no_routes_note") {
                                 Text(
                                     text = "No routes synced. Start the rover, then sync.",
@@ -336,25 +342,34 @@ fun DestinationsScreen(
                                 )
                             }
                         }
-                        // Destinations that are not a saved route slot.
-                        val loose = filteredDestinations.filter { it.route_slot == null }
+                        // ROS 2 rovers: stops grouped by the map they were recorded on.
+                        DestinationLayout.sections(filteredDestinations, bookingMaps).forEach { section ->
+                            item(key = "map_${section.mapId}") {
+                                Column(Modifier.fillMaxWidth().testTag("map_section_${section.name}")) {
+                                    Text(section.title.uppercase(), style = SmartMateType.labelMono,
+                                        color = if (section.active) TextPrimary else TextSecondary)
+                                    Text(section.subtitle, style = SmartMateType.bodySm, color = TextSecondary)
+                                }
+                            }
+                            section.dock?.let { dock ->
+                                item(key = "dock_${dock.id}") {
+                                    DestinationCard(dest = dock, onPrintMarker = { markerStop = dock },
+                                        onDelete = { deleteError = null; pendingDelete = dock })
+                                }
+                            }
+                            items(section.stops, key = { it.id }) { dest ->
+                                DestinationCard(dest = dest, onPrintMarker = { markerStop = dest },
+                                    onDelete = { deleteError = null; pendingDelete = dest })
+                            }
+                        }
+                        val loose = DestinationLayout.unmapped(filteredDestinations)
                         if (loose.isNotEmpty()) {
                             item(key = "loose_header") {
-                                Text(
-                                    text = "MAP DESTINATIONS",
-                                    style = SmartMateType.labelMono,
-                                    color = TextSecondary
-                                )
+                                Text("OTHER DESTINATIONS", style = SmartMateType.labelMono, color = TextSecondary)
                             }
                             items(loose, key = { it.id }) { dest ->
-                                DestinationCard(
-                                    dest = dest,
-                                    onPrintMarker = { markerStop = dest },
-                                    onDelete = {
-                                        deleteError = null
-                                        pendingDelete = dest
-                                    }
-                                )
+                                DestinationCard(dest = dest, onPrintMarker = { markerStop = dest },
+                                    onDelete = { deleteError = null; pendingDelete = dest })
                             }
                         }
                     }
