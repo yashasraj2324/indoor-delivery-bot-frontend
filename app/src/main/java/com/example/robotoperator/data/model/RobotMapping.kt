@@ -48,6 +48,9 @@ data class MappingLive(
     val pose: List<Double>? = null
 )
 
+@JsonClass(generateAdapter = true)
+data class MapDelivery(val phase: String? = null, val goal_id: String? = null, val dist_remaining_m: Double? = null)
+
 /** One recorded graph node: `kind` is dock / destination / waypoint. */
 @JsonClass(generateAdapter = true)
 data class MapNode(val id: String = "", val x: Double = 0.0, val y: Double = 0.0, val kind: String = "waypoint")
@@ -72,6 +75,9 @@ data class MappingStatusResponse(
     val path: List<List<Double>> = emptyList(),
     val pose: List<Double>? = null,
     val map_name: String? = null,
+    // Ultrasonic [front, left, right] in metres (null = no echo) and the Mode 2 planner phase, for the status block.
+    val us: List<Double?> = emptyList(),
+    val delivery: MapDelivery = MapDelivery(),
     val destinations: List<MappedDestination> = emptyList()
 )
 

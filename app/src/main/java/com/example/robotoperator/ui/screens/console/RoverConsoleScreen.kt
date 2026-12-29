@@ -58,6 +58,7 @@ import com.example.robotoperator.data.api.ApiClient
 import com.example.robotoperator.data.api.ApiErrorParser
 import com.example.robotoperator.state.RobotStateHolder
 import com.example.robotoperator.ui.components.LiveRouteCard
+import com.example.robotoperator.ui.components.rememberRouteMapController
 import com.example.robotoperator.ui.components.StatusBadge
 import com.example.ui.theme.ActionBlue
 import com.example.ui.theme.BorderHairline
@@ -98,6 +99,7 @@ fun RoverConsoleScreen(
     val roverTelemetry by stateHolder.roverTelemetry.collectAsState()
     val currentPose by stateHolder.currentPose.collectAsState()
 
+    val routeMap = rememberRouteMapController(apiClient)
     var linkMessage by remember { mutableStateOf<String?>(null) }
     var linkError by remember { mutableStateOf<String?>(null) }
     var speed by remember { mutableStateOf(ManualDrive.DEFAULT_SPEED_MPS.toFloat()) }
@@ -173,8 +175,7 @@ fun RoverConsoleScreen(
         ) {
             // LIVE ROUTE & POSE: the active map's recorded graph, live trail and heading arrow.
             LiveRouteCard(
-                apiClient = apiClient,
-                robotId = robotStatus.id.ifBlank { null },
+                controller = routeMap,
                 mode = robotStatus.control_mode,
                 safety = robotStatus.safety_state
             )
@@ -299,7 +300,7 @@ fun RoverConsoleScreen(
             )
 
             // Admin Mode 1 route recording through the backend (ROS 2 rover). Never composed for regular users.
-            if (showMapping) MappingPanel(apiClient)
+            if (showMapping) MappingPanel(apiClient, routeMap)
 
         }
     }

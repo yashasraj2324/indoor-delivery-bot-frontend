@@ -36,6 +36,7 @@ import com.example.robotoperator.data.model.DeliveryAction
 import com.example.robotoperator.data.model.Destination
 import com.example.robotoperator.data.model.RawRoverTelemetry
 import com.example.robotoperator.ui.components.LiveRouteCard
+import com.example.robotoperator.ui.components.rememberRouteMapController
 import com.example.robotoperator.data.model.SafetyStateResponse
 import com.example.robotoperator.data.model.SystemEvent
 import com.example.robotoperator.data.model.deliveryActionLabel
@@ -352,8 +353,7 @@ fun DashboardScreen(
             Column(modifier = Modifier.fillMaxWidth()) {
                 if (canAdministerRobot) {
                     LiveRouteCard(
-                        apiClient = apiClient,
-                        robotId = robotStatus.id.ifBlank { null },
+                        controller = rememberRouteMapController(apiClient, 1500L),
                         mode = robotStatus.control_mode,
                         safety = robotStatus.safety_state
                     )
