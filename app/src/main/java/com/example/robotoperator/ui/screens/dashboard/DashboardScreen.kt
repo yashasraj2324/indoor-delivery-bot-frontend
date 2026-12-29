@@ -35,6 +35,7 @@ import com.example.robotoperator.data.model.Delivery
 import com.example.robotoperator.data.model.DeliveryAction
 import com.example.robotoperator.data.model.Destination
 import com.example.robotoperator.data.model.RawRoverTelemetry
+import com.example.robotoperator.ui.components.LiveRouteCard
 import com.example.robotoperator.data.model.SafetyStateResponse
 import com.example.robotoperator.data.model.SystemEvent
 import com.example.robotoperator.data.model.deliveryActionLabel
@@ -46,12 +47,8 @@ import com.example.robotoperator.data.model.deliveryLifecycleIndex
 import com.example.robotoperator.data.model.normalizedConnectionState
 import com.example.robotoperator.data.model.safetyTelemetryLabel
 import com.example.robotoperator.data.prefs.ServerSettingsStore
-import com.example.robotoperator.data.robot.RoverLinkState
-import com.example.robotoperator.data.robot.RoverScene
-import com.example.robotoperator.data.robot.RoverTwinController
 import com.example.robotoperator.state.RobotStateHolder
 import com.example.robotoperator.state.DashboardConnectionState
-import com.example.robotoperator.ui.components.RoverTwin
 import com.example.robotoperator.ui.components.StatusBadge
 import com.example.ui.theme.*
 import kotlinx.coroutines.CancellationException
@@ -69,8 +66,7 @@ fun DashboardScreen(
     onNavigateToDestinations: (() -> Unit)? = null,
     onNavigateToDeliveries: (() -> Unit)? = null,
     onOpenDelivery: ((String) -> Unit)? = null,
-    onNavigateToEvents: (() -> Unit)? = null,
-    onOpenFullScreenTwin: (() -> Unit)? = null
+    onNavigateToEvents: (() -> Unit)? = null
 ) {
     val robotStatus by stateHolder.robotStatus.collectAsState()
     val roverTelemetry by stateHolder.roverTelemetry.collectAsState()
@@ -96,16 +92,6 @@ fun DashboardScreen(
     // The backend's live safety state for the emergency-stop card.
     var safetyState by remember { mutableStateOf<SafetyStateResponse?>(null) }
     val scope = rememberCoroutineScope()
-
-    // The 3D twin reads the rover's own report; the backend's relayed
-    // telemetry is the fallback when the rover is out of reach.
-    val twinController = remember(settingsStore) { RoverTwinController(settingsStore, scope) }
-    val twinState by twinController.state.collectAsState()
-    LaunchedEffect(Unit) { twinController.start() }
-    DisposableEffect(Unit) { onDispose { twinController.stop() } }
-    LaunchedEffect(robotStatus, roverTelemetry, currentPose) {
-        twinController.updateRelay(RoverScene.fromRelay(roverTelemetry, currentPose, robotStatus))
-    }
 
     fun refreshStatus() {
         if (isRefreshing) return
@@ -238,10 +224,8 @@ fun DashboardScreen(
                 StatusBadge(
                     status = if (canAdministerRobot) {
                         normalizedConnectionState(robotStatus.connection_state)
-                    } else if (twinState.link == RoverLinkState.UNREACHABLE) {
-                        "OFFLINE"
                     } else {
-                        "ONLINE"
+                        normalizedConnectionState(robotStatus.connection_state)
                     }
                 )
                 if (role != null) {
@@ -356,9 +340,8 @@ fun DashboardScreen(
             }
         }
 
-        // The rover's own 3D twin leads the screen: it is the first thing the
-        // operator checks, and it is a report from the rover, not a verified
-        // physical position.
+        // LIVE ROUTE & POSE leads the operator's screen (the map endpoint is administrator-only); a user sees
+        // the rover's status instead.
         Card(
             shape = RoundedCornerShape(Radius.md),
             colors = CardDefaults.cardColors(containerColor = PureWhite),
@@ -367,55 +350,27 @@ fun DashboardScreen(
                 .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = Spacing.md, vertical = Spacing.sm),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "ROVER 3D TWIN · ${robotStatus.name.ifBlank { "SMART-MATE-01" }}",
-                            style = SmartMateType.labelMono,
-                            color = TextSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = "LAST SEEN ${formatLastSeen(robotStatus.last_seen)}",
-                            style = SmartMateType.monoSm,
-                            color = TextTertiary,
-                            maxLines = 1,
-                            softWrap = false
-                        )
+                if (canAdministerRobot) {
+                    LiveRouteCard(
+                        apiClient = apiClient,
+                        robotId = robotStatus.id.ifBlank { null },
+                        mode = robotStatus.control_mode,
+                        safety = robotStatus.safety_state
+                    )
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.md, vertical = Spacing.sm),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("ROVER · ${robotStatus.name.ifBlank { "SMART-MATE-01" }}", style = SmartMateType.labelMono,
+                                color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("LAST SEEN ${formatLastSeen(robotStatus.last_seen)}", style = SmartMateType.monoSm,
+                                color = TextTertiary, maxLines = 1, softWrap = false)
+                        }
+                        StatusBadge(status = roverTelemetry.rover_state.ifBlank { robotStatus.status })
                     }
-                    Spacer(modifier = Modifier.width(Spacing.sm))
-                    // The design's twin state badge.
-                    StatusBadge(status = roverTelemetry.rover_state.ifBlank { robotStatus.status })
-                }
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(240.dp)
-                        .background(SurfaceCanvas)
-                        .testTag("rover_twin")
-                ) {
-                    RoverTwin(
-                        scene = twinState.scene ?: RoverScene(),
-                        modifier = Modifier.fillMaxSize()
-                    )
-                    StatusBadge(
-                        status = when (twinState.link) {
-                            RoverLinkState.DIRECT -> "DIRECT"
-                            RoverLinkState.VIA_BACKEND -> "VIA BACKEND"
-                            RoverLinkState.UNREACHABLE -> "UNREACHABLE"
-                        },
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(8.dp)
-                    )
                 }
 
                 if (canAdministerRobot) Row(
@@ -424,25 +379,6 @@ fun DashboardScreen(
                         .padding(Spacing.sm),
                     horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
                 ) {
-                    OutlinedButton(
-                        onClick = { onOpenFullScreenTwin?.invoke() },
-                        enabled = onOpenFullScreenTwin != null,
-                        shape = RoundedCornerShape(Radius.sm),
-                        contentPadding = PaddingValues(horizontal = Spacing.md, vertical = Spacing.xs),
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 44.dp)
-                            .testTag("open_fullscreen_twin")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.OpenInFull,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                            tint = ActionBlue
-                        )
-                        Spacer(modifier = Modifier.width(Spacing.xs))
-                        Text("Full screen", style = SmartMateType.labelMd, color = ActionBlue)
-                    }
                     OutlinedButton(
                         onClick = { onNavigateToConsole?.invoke() },
                         enabled = onNavigateToConsole != null,
@@ -463,20 +399,6 @@ fun DashboardScreen(
                         )
                     }
                 }
-
-                Text(
-                    text = when (twinState.link) {
-                        RoverLinkState.DIRECT ->
-                            "Live from the rover's own endpoint. Reported telemetry, not a verified physical position."
-                        RoverLinkState.VIA_BACKEND ->
-                            "The rover is not reachable from this device, so the backend's last report is shown."
-                        RoverLinkState.UNREACHABLE ->
-                            "No rover report. Connect to the SMART-MATE network to see the rover."
-                    },
-                    style = SmartMateType.bodySm,
-                    color = TextSecondary,
-                    modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm)
-                )
 
                 // The design's user dashboard states what the rover is doing
                 // right now, taken from the delivery the backend reports.
@@ -533,7 +455,6 @@ fun DashboardScreen(
         val front = roverTelemetry.front_distance_cm
         val threshold = roverTelemetry.obstacle_threshold_cm
         val frontIsClose = front != null && threshold != null && threshold > 0f && front < threshold
-        val scene = twinState.scene ?: RoverScene()
         // The rover's own report carries the side distance and the uptime; the
         // dashboard feed does not, so the raw report is asked for.
         val rawTelemetry = rawRoverTelemetry
@@ -559,8 +480,8 @@ fun DashboardScreen(
                     modifier = Modifier.weight(1f)
                 )
                 TelemetryTile(
-                    label = "SPEED",
-                    value = "PWM ${scene.speed}",
+                    label = "SAFETY",
+                    value = robotStatus.safety_state ?: "--",
                     modifier = Modifier.weight(1f)
                 )
             }

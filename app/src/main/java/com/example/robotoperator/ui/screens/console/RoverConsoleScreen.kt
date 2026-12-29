@@ -56,9 +56,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.robotoperator.data.api.ApiClient
 import com.example.robotoperator.data.api.ApiErrorParser
-import com.example.robotoperator.data.robot.RoverScene
 import com.example.robotoperator.state.RobotStateHolder
-import com.example.robotoperator.ui.components.RoverTwin
+import com.example.robotoperator.ui.components.LiveRouteCard
 import com.example.robotoperator.ui.components.StatusBadge
 import com.example.ui.theme.ActionBlue
 import com.example.ui.theme.BorderHairline
@@ -79,7 +78,7 @@ import com.example.robotoperator.data.robot.ManualDrive
 import com.example.robotoperator.data.prefs.ServerSettingsStore
 
 /**
- * The rover console: the live 3D twin, the link to the rover and the manual
+ * The rover console: the live route and pose map, the link to the rover and the manual
  * drive pad.
  *
  * Everything goes through the backend (the ROS 2 rover's single control path), so it is audited: live
@@ -92,7 +91,6 @@ fun RoverConsoleScreen(
     settingsStore: ServerSettingsStore,
     stateHolder: RobotStateHolder,
     onNavigateBack: () -> Unit,
-    onOpenFullScreenTwin: () -> Unit = {},
     showMapping: Boolean = false
 ) {
     val scope = rememberCoroutineScope()
@@ -105,9 +103,6 @@ fun RoverConsoleScreen(
     var speed by remember { mutableStateOf(ManualDrive.DEFAULT_SPEED_MPS.toFloat()) }
     var estopBusy by remember { mutableStateOf(false) }
     var holdJob by remember { mutableStateOf<Job?>(null) }
-    val scene = remember(robotStatus, roverTelemetry, currentPose) {
-        RoverScene.fromRelay(roverTelemetry, currentPose, robotStatus)
-    }
 
     /** One drive command to the backend. Returns false when it was refused, so a held key stops repeating. */
     suspend fun sendDrive(direction: String): Boolean = try {
@@ -151,7 +146,7 @@ fun RoverConsoleScreen(
                         horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
                     ) {
                         Text(
-                            text = "ROVER 3D CONSOLE",
+                            text = "ROVER CONSOLE",
                             style = SmartMateType.labelMono,
                             color = TextPrimary
                         )
@@ -161,14 +156,6 @@ fun RoverConsoleScreen(
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack, modifier = Modifier.testTag("rover_console_back")) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                actions = {
-                    IconButton(
-                        onClick = onOpenFullScreenTwin,
-                        modifier = Modifier.testTag("rover_console_fullscreen")
-                    ) {
-                        Icon(Icons.Default.OpenInFull, contentDescription = "Open full-screen twin")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = PureWhite)
@@ -184,73 +171,13 @@ fun RoverConsoleScreen(
                 .padding(Spacing.screen),
             verticalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
-            // The 3D twin, headed the way the design heads it.
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(Radius.md))
-                    .border(1.dp, BorderHairline, RoundedCornerShape(Radius.md))
-                    .background(PureWhite)
-                    .testTag("rover_console_twin")
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = Spacing.md, vertical = Spacing.sm),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "${robotStatus.name.ifBlank { "ROVER-01" }} · 3D TWIN",
-                            style = SmartMateType.labelMono,
-                            color = TextSecondary,
-                            maxLines = 1
-                        )
-                        Text(
-                            text = "LAST SEEN ${robotStatus.last_seen?.let { it.substringAfter('T').take(8).ifBlank { it } } ?: "--"}",
-                            style = SmartMateType.monoSm,
-                            color = TextTertiary,
-                            maxLines = 1
-                        )
-                    }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(
-                            text = roverTelemetry.front_distance_cm?.let {
-                                "FRONT ${it.toInt()} cm"
-                            } ?: "FRONT --",
-                            style = SmartMateType.monoSm,
-                            color = TextSecondary
-                        )
-                        Text(
-                            text = "SIDE ${scene.sideCm.toInt()} cm",
-                            style = SmartMateType.monoSm,
-                            color = TextSecondary
-                        )
-                    }
-                }
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(300.dp)
-                        .background(SurfaceCanvas)
-                ) {
-                    RoverTwin(
-                        scene = scene,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(Spacing.sm),
-                        horizontalAlignment = Alignment.End
-                    ) {
-                        StatusBadge(status = robotStatus.status.ifBlank { "UNKNOWN" })
-                    }
-                }
-
-            }
+            // LIVE ROUTE & POSE: the active map's recorded graph, live trail and heading arrow.
+            LiveRouteCard(
+                apiClient = apiClient,
+                robotId = robotStatus.id.ifBlank { null },
+                mode = robotStatus.control_mode,
+                safety = robotStatus.safety_state
+            )
 
             // Manual drive. The backend forwards it to the rover and logs it.
             Column(

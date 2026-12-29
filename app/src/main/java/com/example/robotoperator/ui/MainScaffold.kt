@@ -34,7 +34,6 @@ import com.example.robotoperator.ui.screens.more.MoreScreen
 import com.example.robotoperator.ui.screens.more.UsersScreen
 import com.example.robotoperator.ui.screens.server.ServerSettingsScreen
 import com.example.robotoperator.ui.screens.console.RoverConsoleScreen
-import com.example.robotoperator.ui.screens.console.TwinScreen
 import com.example.ui.theme.ActionBlue
 import com.example.ui.theme.PureWhite
 import com.example.ui.theme.TextSecondary
@@ -56,7 +55,6 @@ sealed class SubScreen {
     object ServerSettings : SubScreen()
     object Demo : SubScreen()
     object RoverConsole : SubScreen()
-    object Twin : SubScreen()
 }
 
 @Composable
@@ -300,16 +298,7 @@ fun MainScaffold(
                         settingsStore = settingsStore,
                         stateHolder = stateHolder,
                         onNavigateBack = { currentSubScreen = SubScreen.None },
-                        onOpenFullScreenTwin = { currentSubScreen = SubScreen.Twin },
                         showMapping = isAdmin
-                    )
-                }
-                is SubScreen.Twin -> {
-                    TwinScreen(
-                        apiClient = apiClient,
-                        settingsStore = settingsStore,
-                        stateHolder = stateHolder,
-                        onNavigateBack = { currentSubScreen = SubScreen.RoverConsole }
                     )
                 }
                 is SubScreen.None -> {
@@ -327,8 +316,7 @@ fun MainScaffold(
                                 onOpenDelivery = { deliveryId ->
                                     currentSubScreen = SubScreen.DeliveryDetail(deliveryId)
                                 },
-                                onNavigateToEvents = { currentSubScreen = SubScreen.Events },
-                                onOpenFullScreenTwin = { currentSubScreen = SubScreen.Twin }
+                                onNavigateToEvents = { currentSubScreen = SubScreen.Events }
                             )
                         }
                         MainTab.DESTINATIONS -> {

@@ -173,7 +173,7 @@ fun MoreScreen(
                     MoreMenuItem(
                         icon = Icons.Default.ViewInAr,
                         title = "Rover 3D Console",
-                        subtitle = "Twin, manual drive, and route record",
+                        subtitle = "Live map, manual drive, and route record",
                         tag = "menu_rover_console",
                         onClick = onNavigateToRoverConsole
                     )

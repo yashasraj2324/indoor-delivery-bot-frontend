@@ -48,10 +48,30 @@ data class MappingLive(
     val pose: List<Double>? = null
 )
 
+/** One recorded graph node: `kind` is dock / destination / waypoint. */
+@JsonClass(generateAdapter = true)
+data class MapNode(val id: String = "", val x: Double = 0.0, val y: Double = 0.0, val kind: String = "waypoint")
+
+@JsonClass(generateAdapter = true)
+data class MapEdge(val u: String = "", val v: String = "")
+
+/** The active map's recorded route graph (graph.json), as the rover streams it. */
+@JsonClass(generateAdapter = true)
+data class MapGraph(
+    val nodes: List<MapNode> = emptyList(),
+    val edges: List<MapEdge> = emptyList(),
+    val truncated: Boolean = false
+)
+
 @JsonClass(generateAdapter = true)
 data class MappingStatusResponse(
     val connected: Boolean = false,
     val mapping: MappingLive? = null,
+    // The LIVE ROUTE & POSE card: graph + live pose trail + live pose, in every mode (idle, Mode 1, Mode 2).
+    val graph: MapGraph = MapGraph(),
+    val path: List<List<Double>> = emptyList(),
+    val pose: List<Double>? = null,
+    val map_name: String? = null,
     val destinations: List<MappedDestination> = emptyList()
 )
 
