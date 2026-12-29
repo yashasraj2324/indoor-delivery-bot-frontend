@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,6 +23,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import com.example.robotoperator.data.model.isDeliveryLifecycleComplete
 import com.example.robotoperator.data.model.DeliveryAction
+import com.example.robotoperator.data.model.BookingMapInfo
+import com.example.robotoperator.data.model.BookingMaps
 import com.example.robotoperator.data.model.DeliveryWorkflow
 import com.example.robotoperator.data.model.StopPlan
 import com.example.robotoperator.data.model.deliveryActionLabel
@@ -77,6 +81,8 @@ fun DeliveriesScreen(
     var pendingAction by remember { mutableStateOf<Pair<DeliveryAction, String>?>(null) }
     var isExecutingAction by remember { mutableStateOf(false) }
     var extraStops by remember { mutableStateOf<List<String>>(emptyList()) }
+    var bookingMaps by remember { mutableStateOf<List<BookingMapInfo>>(emptyList()) }
+    var selectedMapId by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingDelete by remember { mutableStateOf<String?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
     var actionError by remember { mutableStateOf<String?>(null) }
@@ -116,6 +122,7 @@ fun DeliveriesScreen(
                     service.getMyDeliveries()
                 }
                 destinations = service.getDestinations()
+                bookingMaps = try { service.getBookingMaps() } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyList() }
                 multiStop = try {
                     service.getRoverCapabilities().multi_stop
                 } catch (e: CancellationException) {
@@ -189,6 +196,7 @@ fun DeliveriesScreen(
                         onClick = {
                             selectedDestinationId = null
                             extraStops = emptyList()
+                            selectedMapId = null          // start on the rover's active map
                             selectedSourceId = null
                             destinationSearch = ""
                             createError = null
@@ -537,11 +545,16 @@ fun DeliveriesScreen(
         }
 
         // Map rovers always start from the dock: pre-select it so only the destination has to be chosen.
-        LaunchedEffect(destinations, showCreateDialog) {
-            if (showCreateDialog && selectedSourceId == null) {
-                DeliveryDefaults.defaultSource(destinations)
-                    ?.takeIf { destinations.none { d -> d.route_slot != null } }
-                    ?.let { selectedSourceId = it.id }
+        // Map first: the user picks a map, then only that map's dock and stops are offered.
+        val mapChoices = BookingMaps.maps(destinations, bookingMaps)
+        val currentMap = BookingMaps.resolve(mapChoices, selectedMapId)
+        val mapDestinations = BookingMaps.forMap(destinations, currentMap?.id)
+        LaunchedEffect(mapDestinations, showCreateDialog) {
+            if (showCreateDialog) {
+                val dock = DeliveryDefaults.defaultSource(mapDestinations)
+                    ?.takeIf { mapDestinations.none { d -> d.route_slot != null } }
+                // the start is always the chosen map's dock (also repairs a start left over from another map)
+                if (dock != null && selectedSourceId != dock.id) selectedSourceId = dock.id
             }
         }
 
@@ -557,8 +570,36 @@ fun DeliveriesScreen(
                             Text(errorMessage ?: "No destinations found. Create one in More > Destinations first.", style = SmartMateType.bodySm, color = StatusRed)
                             TextButton(enabled = !isLoading, onClick = { loadData() }) { Text("Reload destinations") }
                         } else {
+                            if (mapChoices.isNotEmpty()) {
+                                Text("1. Select map", style = SmartMateType.labelMono, color = TextSecondary)
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).testTag("booking_map_chips")
+                                ) {
+                                    mapChoices.forEach { m ->
+                                        FilterChip(
+                                            selected = m.id == currentMap?.id,
+                                            enabled = !isCreating,
+                                            onClick = {
+                                                if (m.id != currentMap?.id) {
+                                                    // a different map: stops chosen on the old one do not carry over
+                                                    extraStops = BookingMaps.stopsAfterSwitch(extraStops, destinations, m.id)
+                                                    selectedDestinationId = null
+                                                    selectedSourceId = BookingMaps.dockOf(destinations, m.id)?.id
+                                                    selectedMapId = m.id
+                                                }
+                                            },
+                                            label = { Text(m.name + if (m.active) " ●" else "", style = SmartMateType.labelMd) },
+                                            modifier = Modifier.testTag("booking_map_${m.name}")
+                                        )
+                                    }
+                                }
+                                Text(BookingMaps.describe(currentMap), style = SmartMateType.bodySm, color = TextSecondary,
+                                    modifier = Modifier.testTag("booking_map_hint"))
+                                Text("2. Choose where to go", style = SmartMateType.labelMono, color = TextSecondary)
+                            }
                             DeliveryLocationSelection(
-                                locations = destinations,
+                                locations = mapDestinations,
                                 sourceId = selectedSourceId,
                                 destinationId = selectedDestinationId,
                                 enabled = !isCreating,
@@ -567,10 +608,10 @@ fun DeliveriesScreen(
                                 multiStop = multiStop
                             )
                             if (selectedDestinationId != null) {
-                                val first = destinations.firstOrNull { it.id == selectedDestinationId }
+                                val first = mapDestinations.firstOrNull { it.id == selectedDestinationId }
                                 val route = listOfNotNull(selectedDestinationId) + extraStops
                                 val names = route.map { id -> destinations.firstOrNull { it.id == id }?.name ?: "?" }
-                                val dockName = DeliveryDefaults.dock(destinations)?.name ?: "Dock"
+                                val dockName = DeliveryDefaults.dock(mapDestinations)?.name ?: "Dock"
                                 Text(StopPlan.summary(dockName, names), style = SmartMateType.labelMd, color = TextPrimary,
                                     modifier = Modifier.testTag("route_summary"))
                                 extraStops.forEachIndexed { i, id ->
@@ -581,7 +622,7 @@ fun DeliveriesScreen(
                                         TextButton(onClick = { extraStops = StopPlan.remove(extraStops, id) }) { Text("Remove", color = StatusRed) }
                                     }
                                 }
-                                val candidates = destinations.filter { d ->
+                                val candidates = mapDestinations.filter { d ->
                                     !d.is_home && d.id != selectedDestinationId && d.id !in extraStops &&
                                         d.robot_id == first?.robot_id && d.map_id == first?.map_id
                                 }
@@ -622,7 +663,7 @@ fun DeliveriesScreen(
                                         )
                                     )
                                     // An admin's booking starts at once; a user's booking waits for an admin to approve it.
-                                    if (isAdmin && DeliveryDefaults.dock(destinations)?.id == source?.id) {
+                                    if (isAdmin && DeliveryDefaults.dock(mapDestinations)?.id == source?.id) {
                                         try { apiClient.getService().dispatchDelivery(newDel.id) }
                                         catch (e: CancellationException) { throw e }
                                         catch (_: Exception) { /* the detail screen shows the state and the Dispatch retry */ }

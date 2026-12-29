@@ -130,6 +130,10 @@ interface ApiService {
     @POST("deliveries")
     suspend fun createDelivery(@Body body: CreateDeliveryRequest): Delivery
 
+    // Read-only for users: the maps they can book on, and which one the rover is on.
+    @GET("destinations/maps")
+    suspend fun getBookingMaps(): List<com.example.robotoperator.data.model.BookingMapInfo>
+
     @GET("deliveries/{id}")
     suspend fun getDelivery(@Path("id") id: String): Delivery
 

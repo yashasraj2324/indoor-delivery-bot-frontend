@@ -261,6 +261,7 @@ data class Destination(
     val y: Double,
     val theta: Double = 0.0,
     val map_id: String? = null,
+    val map_name: String? = null,
     val robot_id: String? = null,
     val route_slot: Int? = null,
     val route_steps: Int? = null,
